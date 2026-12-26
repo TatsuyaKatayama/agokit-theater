@@ -1,0 +1,9 @@
+.agokit/
+user/
+workspaces/
+*.db
+*.sqlite3
+*.log
+.env
+.venv/
+__pycache__/
