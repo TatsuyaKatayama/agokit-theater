@@ -1,0 +1,45 @@
+{
+  "first-show": {
+    "source": "C:/path/to/observed-org",
+    "theater": "C:/path/to/agokit-theater",
+    "cli": "C:/path/to/agokit.exe",
+    "node": "C:/path/to/node.exe",
+    "workspace": "screening",
+    "org": "sample-company",
+    "project": "example",
+    "job": 100,
+    "jobs": {
+      "100": 0,
+      "101": 0,
+      "102": 1
+    },
+    "director": "studio",
+    "by": "スタンダード",
+    "title": "仕様確認",
+    "live": true,
+    "cast": [
+      {
+        "id": "architect",
+        "name": "設計"
+      },
+      {
+        "id": "reviewer",
+        "name": "監査"
+      }
+    ],
+    "steps": [
+      {
+        "title": "概要設計",
+        "actor": "architect",
+        "parents": []
+      },
+      {
+        "title": "監査",
+        "actor": "reviewer",
+        "parents": [
+          0
+        ]
+      }
+    ]
+  }
+}

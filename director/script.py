@@ -1,0 +1,41 @@
+"""Local KAS writer. Read the script on stdin, write only the assigned file."""
+import json
+from pathlib import Path
+import sys
+
+
+def check(brief, draft):
+    if set(draft) != {"summary", "scenes"}:
+        raise ValueError("summary and scenes required")
+    if not isinstance(draft["summary"], str) or not 1 <= len(draft["summary"]) <= 300:
+        raise ValueError("Invalid summary")
+    if not isinstance(draft["scenes"], list) or not draft["scenes"]:
+        raise ValueError("No scenes")
+    events = {row["event"]: row for row in brief["records"]}
+    previous = -1
+    actors = {a["id"] for a in brief["cast"]}
+    for scene in draft["scenes"]:
+        event = scene["event"]
+        if type(event) is not int or event not in events or event <= previous:
+            raise ValueError("Use each selected event once, in record order")
+        if set(scene) - {"event", "actor", "state", "zone", "speech", "cut"}:
+            raise ValueError("Unexpected field")
+        if scene["actor"] not in actors or scene["state"] not in ("idle","working","talking","waiting"):
+            raise ValueError("Invalid actor or state")
+        if scene["zone"] not in ("desk","board","table"):
+            raise ValueError("Invalid zone")
+        for name, limit in (("speech",88),("cut",32)):
+            if name == "cut" and name not in scene:
+                continue
+            if not isinstance(scene[name], str) or not 1 <= len(scene[name]) <= limit:
+                raise ValueError("Invalid "+name)
+        previous = event
+    return draft
+
+
+if __name__ == "__main__":
+    folder = Path(__file__).resolve().parent
+    brief = json.loads((folder / "brief.json").read_bytes())
+    draft = check(brief, json.load(sys.stdin))
+    with (folder / "script.json").open("x", encoding="utf8") as output:
+        json.dump(draft, output, ensure_ascii=False)

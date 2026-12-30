@@ -1,0 +1,117 @@
+import { validate } from "../contracts/check.mjs";
+import {
+  readFile,
+  mkdir,
+  lstat,
+  rename,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { randomUUID, createHash } from "node:crypto";
+
+export function compose({ meta, records, draft }, previous) {
+  const { org, project, job, director, by, title, live, steps, cast } = meta;
+  const key = JSON.stringify([org, project, job, director]);
+  if (previous) {
+    validate(previous);
+    const p = previous;
+    if (
+      JSON.stringify([p.org, p.project, p.job, p.director]) !== key ||
+      JSON.stringify([cast, steps]) !== JSON.stringify([p.cast, p.steps])
+    )
+      throw Error("Source, cast or workflow changed");
+  }
+  const revision = (previous?.revision ?? 0) + 1;
+  const id =
+    "play-" +
+    createHash("sha256").update(key).digest("hex").slice(0, 24) +
+    "-" +
+    revision;
+  if (!Array.isArray(draft.scenes) || !draft.scenes.length)
+    throw Error("No scenes");
+  const scenes = [...(previous?.scenes ?? [])];
+  const facts = new Map(records.map((row) => [row.event, row]));
+  const start = Date.parse(
+    scenes[0]?.fact.time ?? facts.get(draft.scenes[0].event)?.time,
+  );
+  for (const { event, actor, state, zone, speech, cut } of draft.scenes) {
+    const source = facts.get(event);
+    const last = scenes.at(-1);
+    if (!source || event <= (last?.fact.event ?? 0))
+      throw Error("Unexpected or repeated event");
+    const { step, ...fact } = source;
+    if (!Number.isFinite(Date.parse(fact.time)))
+      throw Error("Missing timestamp");
+    const at = Math.max(
+      (last?.at ?? -1) + 1,
+      Math.round((Date.parse(fact.time) - start) / 1000),
+    );
+    scenes.push({
+      actor,
+      state,
+      zone,
+      speech,
+      ...(cut === undefined ? {} : { cut }),
+      step,
+      fact,
+      at,
+    });
+  }
+  return validate({
+    schema: 1,
+    id,
+    org,
+    project,
+    title,
+    job,
+    director,
+    by,
+    revision,
+    live,
+    sample: false,
+    summary: draft.summary,
+    cast,
+    steps,
+    scenes,
+  });
+}
+
+export async function publish(folder, payload) {
+  await mkdir(folder, { recursive: true });
+  const name = payload.previous;
+  if (name && !/^play-[a-f0-9]{24}-[1-9][0-9]*$/.test(name))
+    throw Error("Invalid previous id");
+  const previous = name
+    ? JSON.parse(await readFile(join(folder, name + ".json"), "utf8"))
+    : undefined;
+  const show = compose(payload, previous);
+  const tmp = join(folder, randomUUID() + ".tmp");
+  const file = join(folder, show.id + ".json");
+  const lock = file + ".lock";
+  await writeFile(lock, "", { flag: "wx" });
+  try {
+    const existing = await lstat(file).catch((err) => {
+      if (err.code !== "ENOENT") throw err;
+    });
+    if (existing)
+      throw Object.assign(Error("Version already published"), {
+        code: "EEXIST",
+      });
+    await writeFile(tmp, JSON.stringify(show), { flag: "wx" });
+    await rename(tmp, file);
+  } finally {
+    await unlink(lock);
+  }
+  return show.id;
+}
+if (
+  process.argv[1] &&
+  pathToFileURL(process.argv[1]).href === import.meta.url
+) {
+  let input = "";
+  process.stdin.setEncoding("utf8");
+  for await (const chunk of process.stdin) input += chunk;
+  console.log(await publish(process.argv[2], JSON.parse(input)));
+}

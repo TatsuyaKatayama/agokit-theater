@@ -1,43 +1,103 @@
-import {chromium} from 'playwright-core'
-import {serve} from '../backend/server.mjs'
-import {mkdir} from 'node:fs/promises'
-import assert from 'node:assert/strict'
-const server=await serve({port:0})
-let browser
-try{
-  await mkdir('artifacts',{recursive:true})
-  browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
-  const page=await browser.newPage({viewport:{width:1440,height:900}})
-  const errors=[]
-  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
-  page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,180))})
-  page.setDefaultTimeout(12000)
-  await page.goto('http://127.0.0.1:'+server.address().port)
-  await page.waitForSelector('.play')
-  await page.waitForTimeout(2400)
-  console.log('actors',await page.locator('.actor').allTextContents())
-  await page.screenshot({path:'artifacts/theater.png'})
-  await page.waitForFunction(()=>document.querySelectorAll('.actor').length===4)
-  await page.getByTitle('次のイベント').click()
-  await page.locator('.events button').first().click()
-  assert.match(await page.getByRole('dialog').innerText(),/event/)
-  await page.keyboard.press('Escape')
-  await page.locator('.director>button').click()
-  await page.locator('.menu button').last().click()
-  await page.waitForSelector('text=よし、フォームに命を吹き込みます！')
-  await page.getByLabel('再生速度').selectOption('5')
-  await page.getByTitle('最初から').click()
-  await page.locator('.play').click()
-  await page.waitForTimeout(800)
-  await page.locator('.play').click()
-  assert.ok(Number(await page.getByLabel('再生位置').inputValue())>0)
-  await page.locator('.project>button').click()
-  await page.locator('.menu button').last().click()
-  await page.waitForSelector('text=検索をもっと速くしましょう。')
-  await page.setViewportSize({width:390,height:844})
-  await page.waitForTimeout(650)
-  await page.screenshot({path:'artifacts/mobile.png'})
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390))
-  assert.deepEqual(errors,[])
-  console.log('WebGL, seeking, evidence, direction, speed, cases, mobile layout OK')
-}finally{await browser?.close();server.close()}
+import { chromium } from "playwright-core";
+import { serve } from "../backend/server.mjs";
+import { mkdir, cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import source from "../samples/search-01.json" with { type: "json" };
+import assert from "node:assert/strict";
+const folder = await mkdtemp(join(tmpdir(), "theater-ui-"));
+await cp("samples", folder, { recursive: true });
+const server = await serve({ port: 0, folder });
+let browser;
+try {
+  await mkdir("artifacts", { recursive: true });
+  browser = await chromium.launch({
+    channel: "chrome",
+    headless: true,
+    args: [
+      "--enable-unsafe-swiftshader",
+      "--disable-background-timer-throttling",
+    ],
+  });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+  });
+  const errors = [];
+  page.on("pageerror", (e) => {
+    errors.push(e.message);
+    console.error(e.message);
+  });
+  page.on("console", (m) => {
+    if (m.type() === "error") console.log(m.text().slice(0, 180));
+  });
+  page.setDefaultTimeout(12000);
+  await page.goto("http://127.0.0.1:" + server.address().port);
+  await page.waitForSelector(".play");
+  await page.waitForTimeout(2400);
+  await page.waitForFunction(
+    () => document.querySelectorAll(".actor").length === 4,
+  );
+  await page.screenshot({ path: "artifacts/theater.png" });
+  await page.getByTitle("次のイベント").click();
+  await page.locator(".events button").first().click();
+  assert.match(await page.getByRole("dialog").innerText(), /event/);
+  await page.keyboard.press("Escape");
+  await page.locator(".director>button").click();
+  await page.locator(".menu button").last().click();
+  await page.waitForSelector("text=エラーの特等席は入力欄の下でどう？");
+  assert.equal(await page.getByLabel("再生位置").inputValue(), "96");
+  await page.getByLabel("再生速度").selectOption("5");
+  await page.getByTitle("最初から").click();
+  await page.locator(".play").click();
+  await page.waitForTimeout(800);
+  await page.locator(".play").click();
+  assert.ok(Number(await page.getByLabel("再生位置").inputValue()) > 0);
+  await page.locator(".project>button").click();
+  await page.locator(".menu button").last().click();
+  await page.waitForSelector("text=検索をもっと速くしましょう。");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(650);
+  await page.screenshot({ path: "artifacts/mobile.png" });
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= 390),
+  );
+  async function emit(revision) {
+    const id = "stream-" + revision;
+    const entry = {
+      ...source,
+      id,
+      project: "stream",
+      job: 301,
+      title: "ライブ試験",
+      revision,
+      live: true,
+    };
+    entry.scenes = entry.scenes.slice(0, revision + 1);
+    await writeFile(join(folder, id + ".json"), JSON.stringify(entry));
+  }
+  await emit(1);
+  await page.locator(".project>button").click();
+  await page.locator(".menu button").filter({ hasText: "ライブ試験" }).click();
+  await page.waitForSelector(".mode .live");
+  await emit(2);
+  await page.waitForSelector("text=同じ名前も試してみます。");
+  await page.getByTitle("前のイベント").click();
+  await emit(3);
+  await page.waitForTimeout(1900);
+  assert.equal(await page.getByLabel("再生位置").inputValue(), "13");
+  await page.locator(".toLive").click();
+  await page.waitForSelector("text=試験の記録を確認しました。");
+  await page.locator(".director>button").click();
+  await page.locator(".menu button").first().click();
+  await page.waitForSelector(".mode span:not(.live)");
+  await page.waitForSelector("text=完全一致を優先しましょう。");
+  assert.equal(await page.getByLabel("再生位置").inputValue(), "21");
+  assert.deepEqual(errors, []);
+  console.log(
+    "WebGL, seeking, evidence, direction, speed, cases, mobile layout OK",
+  );
+} finally {
+  await browser?.close();
+  server.close();
+  await rm(folder, { recursive: true, force: true });
+}

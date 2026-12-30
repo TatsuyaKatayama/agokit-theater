@@ -13,4 +13,6 @@ artifacts/
 .theater/
 .env.*
 *.local
+theater.local.json
+*.pending
 *.tsbuildinfo

@@ -1,0 +1,18 @@
+import {defineConfig} from 'vite'
+export default defineConfig({
+  build: {
+    rollupOptions: {
+      onwarn(warning, warn) {
+        if (warning.code === 'MODULE_LEVEL_DIRECTIVE' && warning.message.includes('use client')) return
+        warn(warning)
+      },
+      output: {
+        manualChunks(id) {
+          if (id.includes('/three/build/')) return 'three'
+          if (id.includes('/@xyflow/')) return 'workflow'
+          if (id.includes('/framer-motion/') || id.includes('/motion-dom/')) return 'motion'
+        }
+      }
+    }
+  }
+})

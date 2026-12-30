@@ -1,0 +1,14 @@
+members:
+  director: kas-director
+proposers: [secretary]
+approver: secretary
+coordination:
+  delegate:
+    secretary: [director]
+  consult:
+    director: [secretary]
+  skills:
+    director: [stage-direction]
+  decision:
+    rule: single
+    voters: [secretary]

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "screening-001",
+  "project": "screening",
+  "procedure": "workflow/direct",
+  "inputs": {
+    "team": "theater",
+    "task": "first-show"
+  }
+}
