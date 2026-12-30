@@ -13,7 +13,8 @@ test("the visitor arrives before speaking; both face each other", () => {
   for (const [departure, arrival, i, j] of [
     [0, 6, 0, 1],
     [23, 28, 1, 2],
-    [65, 72, 0, 2],
+    [65, 72, 1, 2],
+    [152, 157, 2, 3],
     [96, 100, 2, 1],
   ]) {
     assert.equal(at(departure).speaking, false);
@@ -54,10 +55,35 @@ test("only attendees exit; nonparticipant remains at the desk", () => {
   assert.equal(at(56).room, "office");
   assert.ok(at(56).poses.every((p) => p.visible && p.seat === 1));
 });
+test("handoff, concurrent assignments, evidence and retrospective survive seeking", () => {
+  assert.ok(at(157).poses[2].folder);
+  assert.ok(at(163).poses[3].folder);
+  assert.ok(at(131).dispatch > 0 && at(131).dispatch < 1);
+  assert.deepEqual(
+    at(137).poses.map((p) => p.task),
+    [undefined, "エラー文言の確認", "入力の境界値試験", undefined],
+  );
+  assert.equal(at(170).note, "監査合格");
+  const data = structuredClone(show),
+    idx = indexAt(data, 170);
+  delete data.scenes[idx].fact.branch;
+  data.scenes[idx].fact.status = "completed";
+  assert.equal(
+    stageAt(data, idx, 170, duration(data)).note,
+    "監査 · 判定未確認",
+  );
+  assert.equal(at(194).room, "retrospective");
+  assert.equal(
+    at(194).poses.filter((p) => p.visible && p.seat === 1).length,
+    4,
+  );
+  assert.equal(at(168).poses.filter((p) => p.task).length, 0);
+});
 test("secretary exits before the owner report and stays there", () => {
-  assert.equal(at(175).room, "office");
-  assert.ok(at(175).poses[0].x > desks[0][0]);
-  for (const frame of [at(184), at(duration(show)), at(172, true)]) {
+  const start = show.scenes.at(-1).at;
+  assert.equal(at(start + 3).room, "office");
+  assert.ok(at(start + 3).poses[0].x > desks[0][0]);
+  for (const frame of [at(start + 12), at(duration(show)), at(start, true)]) {
     assert.equal(frame.room, "owner");
     assert.deepEqual(
       frame.poses.map((p) => p.visible),
@@ -73,6 +99,27 @@ test("only valid cast members can be selected", () => {
     { kind: "visit", visitor: "secretary", target: "other" },
     { kind: "meeting", participants: ["architect", "engineer"] },
     { kind: "meeting", participants: ["secretary", "secretary"] },
+    {
+      kind: "visit",
+      visitor: "secretary",
+      target: "engineer",
+      sourceEvent: 104,
+    },
+    { kind: "review", branch: "pass" },
+    {
+      kind: "distribute",
+      assignments: [
+        { actor: "engineer", task: "A" },
+        { actor: "engineer", task: "B" },
+      ],
+    },
+    {
+      kind: "retrospective",
+      participants: ["secretary", "unknown"],
+      keep: "K",
+      problem: "P",
+      try: "T",
+    },
   ]) {
     const data = structuredClone(show);
     data.scenes[0].cue = cue;

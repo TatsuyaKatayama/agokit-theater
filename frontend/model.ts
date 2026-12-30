@@ -1,6 +1,15 @@
 export type Actor = { id: string; name: string };
 export type Cue =
-  | { kind: "visit"; visitor: string; target: string }
+  | { kind: "visit"; visitor: string; target: string; sourceEvent?: number }
+  | { kind: "review" }
+  | { kind: "distribute"; assignments: { actor: string; task: string }[] }
+  | {
+      kind: "retrospective";
+      participants: string[];
+      keep: string;
+      problem: string;
+      try: string;
+    }
   | { kind: "meeting"; participants: string[] }
   | { kind: "owner" };
 export type Scene = {
@@ -17,11 +26,14 @@ export type Scene = {
     kind: string;
     text: string;
     job: number;
+    jobLink?: "run";
     parent?: number;
     run?: string;
     session?: number;
     source?: number;
     agent?: string;
+    actor?: string;
+    branch?: "pass" | "revise";
     time?: string;
     status?: string;
     content?: string;
@@ -63,7 +75,11 @@ export const duration = (show: Show) => {
   const last = show.scenes.at(-1)!;
   return (
     last.at +
-    (last.cue?.kind === "meeting" ? 24 : last.cue?.kind === "owner" ? 14 : 8)
+    (last.cue?.kind === "meeting" || last.cue?.kind === "retrospective"
+      ? 24
+      : last.cue?.kind === "owner"
+        ? 14
+        : 8)
   );
 };
 export const identity = (s: Entry) => [s.org, s.project, s.job].join("/");

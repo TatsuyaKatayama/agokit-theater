@@ -178,7 +178,34 @@
               {
                 "type":"object","additionalProperties":false,
                 "required":["kind","visitor","target"],
-                "properties":{"kind":{"const":"visit"},"visitor":{"type":"string"},"target":{"type":"string"}}
+                "properties":{"kind":{"const":"visit"},"visitor":{"type":"string"},"target":{"type":"string"},"sourceEvent":{"type":"integer","minimum":1}}
+              },
+              {
+                "type":"object","additionalProperties":false,
+                "required":["kind"],
+                "properties":{"kind":{"const":"review"}}
+              },
+              {
+                "type":"object","additionalProperties":false,
+                "required":["kind","assignments"],
+                "properties":{
+                  "kind":{"const":"distribute"},
+                  "assignments":{"type":"array","minItems":2,"maxItems":3,"items":{
+                    "type":"object","additionalProperties":false,"required":["actor","task"],
+                    "properties":{"actor":{"type":"string"},"task":{"type":"string","minLength":1,"maxLength":12}}
+                  }}
+                }
+              },
+              {
+                "type":"object","additionalProperties":false,
+                "required":["kind","participants","keep","problem","try"],
+                "properties":{
+                  "kind":{"const":"retrospective"},
+                  "participants":{"type":"array","minItems":2,"maxItems":4,"uniqueItems":true,"items":{"type":"string"}},
+                  "keep":{"type":"string","minLength":1,"maxLength":18},
+                  "problem":{"type":"string","minLength":1,"maxLength":18},
+                  "try":{"type":"string","minLength":1,"maxLength":18}
+                }
               },
               {
                 "type":"object","additionalProperties":false,
@@ -266,6 +293,9 @@
                 "minimum": 1,
                 "maximum": 9007199254740991
               },
+              "actor": {"type":"string","minLength":1,"maxLength":64},
+              "jobLink": {"const":"run"},
+              "branch": {"enum":["pass","revise"]},
               "agent": {
                 "type": "string",
                 "minLength": 1,

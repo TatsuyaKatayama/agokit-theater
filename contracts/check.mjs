@@ -20,7 +20,7 @@ export function validate(show) {
     )
       throw new Error("Invalid workflow edges or owner");
   });
-  const events = new Set();
+  const events = new Map();
   show.scenes.forEach(({ at, actor, step, fact, cue }, i) => {
     if (!cast.has(actor) || !show.steps[step])
       throw new Error("Unknown actor or step");
@@ -33,17 +33,29 @@ export function validate(show) {
     )
       throw new Error("Invalid visit participants");
     if (
-      cue?.kind === "meeting" &&
+      (cue?.kind === "meeting" || cue?.kind === "retrospective") &&
       (!cue.participants.includes(actor) ||
         cue.participants.some((id) => !cast.has(id)))
     )
       throw new Error("Invalid meeting participants");
+    if (cue?.kind === "distribute") {
+      const ids = cue.assignments.map((a) => a.actor);
+      if (
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => !cast.has(id) || id === actor)
+      )
+        throw new Error("Invalid assignments");
+    }
+    if (cue?.sourceEvent !== undefined) {
+      const giver = events.get(cue.sourceEvent);
+      if (!giver || giver !== cue.visitor) throw new Error("Invalid handoff");
+    }
     if (cue?.kind === "owner" && actor !== "secretary")
       throw new Error("Only the secretary delivers to the owner");
     if (i === 0 ? at !== 0 : at <= show.scenes[i - 1].at)
       throw new Error("Invalid timeline order");
     if (events.has(fact.event)) throw new Error("Duplicate source event");
-    events.add(fact.event);
+    events.set(fact.event, cast.has(fact.agent) ? fact.agent : actor);
   });
   return show;
 }

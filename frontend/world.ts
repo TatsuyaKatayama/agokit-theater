@@ -392,9 +392,9 @@ function seat(g: T.Group, x: number, z: number, yaw: number, c: string) {
   box(chair, c, 0, 0.706, 0, 0.89, 0.185, 0.76, 0.073);
   box(chair, c, 0, 1.01, -0.37, 0.89, 0.8, 0.165, 0.079);
 }
-export function sideRoom(owner: boolean) {
+export function sideRoom(owner: boolean, retro = false) {
   const room = new T.Group();
-  const wall = owner ? "#425876" : "#a4d5cd";
+  const wall = owner ? "#425876" : retro ? "#aec6ed" : "#a4d5cd";
   box(room, "#9bb4c9", 0, -0.27, 0, 8.9, 0.39, 5.99, 0.14);
   box(room, ivory, 0, -0.108, 0, 8.94, 0.21, 6.03, 0.085);
   for (let i = 0; i < 12; i++)
@@ -475,31 +475,50 @@ export function sideRoom(owner: boolean) {
     const screen = group(room, 0, 2.43, -2.68);
     box(screen, ink, 0, 0, 0, 3.64, 1.98, 0.14, 0.065);
     box(screen, "#effaff", 0, 0, 0.09, 3.42, 1.75, 0.037);
-    for (let i = 0; i < 5; i++) {
-      const h = 0.2 + 0.142 * i;
-      box(
-        screen,
-        i === 4 ? accent : "#75b7e7",
-        0.095 + i * 0.32,
-        h * 0.5 - 0.57,
-        0.14,
-        0.213,
-        h,
-        0.035,
-      );
+    if (retro) {
+      ["#67dfc0", "#ffaf7a", "#8baafa"].forEach((tone, i) => {
+        const x = (i - 1) * 1.06;
+        box(screen, tone, x, 0.66, 0.14, 0.91, 0.11, 0.03);
+        for (let j = 0; j < 4; j++) {
+          const card = group(
+            screen,
+            x + (j % 2 ? 0.24 : -0.24),
+            j < 2 ? 0.25 : -0.32,
+            0.14,
+          );
+          card.rotation.z = 0.08 * Math.sin(i + j * 3);
+          box(card, tone, 0, 0, 0, 0.41, 0.43, 0.025);
+          for (const y of [0.08, -0.01])
+            box(card, ink, -0.02, y, 0.018, y ? 0.25 : 0.16, 0.024, 0.01);
+        }
+      });
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const h = 0.2 + 0.142 * i;
+        box(
+          screen,
+          i === 4 ? accent : "#75b7e7",
+          0.095 + i * 0.32,
+          h * 0.5 - 0.57,
+          0.14,
+          0.213,
+          h,
+          0.035,
+        );
+      }
+      box(screen, ink, -0.78, 0.56, 0.135, 1.31, 0.106, 0.025);
+      for (let i = 0; i < 3; i++)
+        box(
+          screen,
+          steel,
+          -0.94,
+          0.24 - i * 0.22,
+          0.14,
+          1 - i * 0.13,
+          0.061,
+          0.025,
+        );
     }
-    box(screen, ink, -0.78, 0.56, 0.135, 1.31, 0.106, 0.025);
-    for (let i = 0; i < 3; i++)
-      box(
-        screen,
-        steel,
-        -0.94,
-        0.24 - i * 0.22,
-        0.14,
-        1 - i * 0.13,
-        0.061,
-        0.025,
-      );
     for (const x of [-1.35, 1.35]) tube(room, ink, x, 0.52, 0.44, 0.112, 0.91);
     box(room, ivory, 0, 0.991, 0.44, 3.4, 0.21, 1.65, 0.101);
     for (const [x, z] of seats) {

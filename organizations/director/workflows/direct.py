@@ -9,7 +9,7 @@ import subprocess
 
 
 def records_for(config, rows, cursor):
-    """A record belongs to a production only via an explicit job id."""
+    """Scope by job, or by an explicit run-to-job mapping for WF boundaries."""
     result = []
     steps = config["steps"]
     jobs = config["jobs"]
@@ -19,6 +19,9 @@ def records_for(config, rows, cursor):
             raise ValueError("案件またはイベント順が不一致")
         cursor = event
         job = row.get("job")
+        mapped = job is None and row.get("kind") in ("start", "finish") and bool(row.get("run"))
+        if mapped:
+            job = config.get("runs", {}).get(str(row["run"]))
         if type(job) is not int or str(job) not in jobs:
             continue
         step = jobs[str(job)]
@@ -36,6 +39,12 @@ def records_for(config, rows, cursor):
                 record[key] = str(row[source]) if key == "run" else row[source]
         if state:
             record["status"] = state
+        if mapped:
+            record["jobLink"] = "run"
+        if row.get("actor"):
+            record["actor"] = row["actor"]
+        if kind == "finish" and row.get("workflow") == "review" and row.get("branch") in ("pass", "revise"):
+            record["branch"] = row["branch"]
         result.append(record)
     return result, cursor
 
@@ -88,7 +97,12 @@ async def run(ctx, task):
         brief = {"cast":config["cast"],"steps":config["steps"],"records":records}
         if previous:
             prior = workspace / "library" / (previous+".json")
-            brief["previous_summary"] = json.loads(prior.read_bytes())["summary"]
+            last = json.loads(prior.read_bytes())
+            brief["previous_summary"] = last["summary"]
+            brief["previous_events"] = [
+                dict(event=s["fact"]["event"], actor=s["actor"], agent=s["fact"].get("agent"),
+                     step=s["step"], kind=s["fact"]["kind"]) for s in last["scenes"][-4:]
+            ]
         (folder / "brief.json").write_text(json.dumps(brief,ensure_ascii=False),encoding="utf8")
         (folder / "script.py").write_bytes((Path(config["theater"]) / "director/script.py").read_bytes())
         result = await ctx.instruct(

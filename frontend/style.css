@@ -331,6 +331,7 @@ section {
 .actor button:disabled {
   opacity: 1;
 }
+.stage[data-room="retrospective"] .shadow,
 .stage[data-room="meeting"] .shadow,
 .stage[data-room="owner"] .shadow {
   top: 56%;
@@ -338,6 +339,109 @@ section {
 }
 .stage[data-room="meeting"] {
   background: radial-gradient(ellipse at center, #fff, #e0f1f2);
+}
+.stage[data-room="retrospective"] {
+  background: radial-gradient(ellipse at center, #fff, #e2e8fd);
+}
+.notes {
+  position: absolute;
+  bottom: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  width: min(82%, 540px);
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.notes div {
+  padding: 9px 14px 12px;
+  background: #ddfbef;
+  border-top: 4px solid #32b998;
+  border-radius: 4px 4px 12px 4px;
+  box-shadow: 0 4px 14px #16324a22;
+  overflow-wrap: anywhere;
+}
+.notes div:nth-child(2) {
+  background: #fff0d9;
+  border-color: #e89845;
+}
+.notes div:last-child {
+  background: #e2edff;
+  border-color: #5884e6;
+}
+.notes strong {
+  display: block;
+  font-size: 11px;
+  opacity: 0.76;
+  margin-bottom: 4px;
+}
+.task {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  border-radius: 7px;
+  color: white;
+  background: var(--tone);
+  padding: 5px 10px;
+  box-shadow: 0 3px 10px #23375d26;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.task.slot2 {
+  right: calc(100% + 6px);
+  bottom: 0;
+}
+.verdict {
+  display: block;
+  width: fit-content;
+  margin: -23px 0 5px auto;
+  color: #088267;
+  border: 3px double currentColor;
+  border-radius: 6px;
+  background: #eefff9;
+  padding: 1px 10px;
+  letter-spacing: 2px;
+  font-size: 18px;
+  transform: rotate(-7deg);
+  animation: stamp 0.26s ease-out;
+}
+.verdict.revise {
+  color: #b6442c;
+  background: #fff6f0;
+}
+@keyframes stamp {
+  from {
+    transform: rotate(-12deg) scale(1.8);
+    opacity: 0.2;
+  }
+}
+@media (max-width: 800px) {
+  .notes {
+    width: calc(100% - 68px);
+    left: 10px;
+    transform: none;
+    bottom: 53px;
+    gap: 4px;
+    font-size: 10px;
+  }
+  .notes div {
+    padding: 4px 6px 6px;
+  }
+  .notes strong {
+    font-size: 10px;
+  }
+  .task {
+    font-size: 10px;
+    padding: 3px 5px;
+    max-width: 20vw;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .stage[data-room="owner"] {
   background: radial-gradient(ellipse at center, #fff, #f4e5d8);
@@ -714,6 +818,9 @@ h2 em {
   border-radius: 6px;
   font-weight: 650;
   white-space: nowrap;
+}
+.step small + small {
+  margin-left: -6px;
 }
 .step.done {
   color: #344663;

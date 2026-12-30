@@ -43,24 +43,38 @@
       ]
     },
     {
-      "title": "実装・試験",
+      "title": "フォーム実装",
       "actor": "engineer",
       "parents": [
         1
       ]
     },
     {
+      "title": "並列分担",
+      "actor": "secretary",
+      "parents": [
+        2
+      ]
+    },
+    {
       "title": "独立監査",
       "actor": "reviewer",
       "parents": [
-        2
+        3
+      ]
+    },
+    {
+      "title": "振り返り",
+      "actor": "architect",
+      "parents": [
+        4
       ]
     },
     {
       "title": "承認",
       "actor": "secretary",
       "parents": [
-        3
+        5
       ]
     }
   ],
@@ -183,10 +197,10 @@
     {
       "at": 65,
       "step": 2,
-      "actor": "secretary",
+      "actor": "architect",
       "state": "talking",
       "zone": "desk",
-      "speech": "ではバトンをお渡しします！",
+      "speech": "設計図のお届けです。実装、よろしく！",
       "cut": "実装へ",
       "fact": {
         "event": 105,
@@ -195,13 +209,15 @@
         "job": 131,
         "parent": 128,
         "run": "review-3",
-        "agent": "secretary",
-        "content": "available"
+        "agent": "engineer",
+        "content": "available",
+        "actor": "agokit"
       },
       "cue": {
         "kind": "visit",
-        "visitor": "secretary",
-        "target": "engineer"
+        "visitor": "architect",
+        "target": "engineer",
+        "sourceEvent": 104
       }
     },
     {
@@ -270,74 +286,191 @@
     },
     {
       "at": 128,
-      "step": 2,
-      "actor": "engineer",
-      "state": "working",
+      "step": 3,
+      "actor": "secretary",
+      "state": "talking",
       "zone": "desk",
-      "speech": "空欄よ、かかってこい！",
+      "speech": "二手に分かれて、抜け漏れを挟み撃ち！",
+      "cut": "並列分担",
       "fact": {
         "event": 109,
-        "text": "入力チェックの試験を実施",
-        "kind": "試験",
-        "job": 131,
+        "text": "文言確認と入力試験を分担",
+        "kind": "並列分担",
+        "job": 132,
         "parent": 128,
-        "run": "review-3",
+        "run": "checkout-3",
+        "agent": "secretary",
+        "content": "available",
+        "actor": "agokit"
+      },
+      "cue": {
+        "kind": "distribute",
+        "assignments": [
+          {
+            "actor": "architect",
+            "task": "エラー文言の確認"
+          },
+          {
+            "actor": "engineer",
+            "task": "入力の境界値試験"
+          }
+        ]
+      }
+    },
+    {
+      "at": 142,
+      "step": 3,
+      "actor": "architect",
+      "state": "talking",
+      "zone": "desk",
+      "speech": "文言よし、迷子ゼロ！",
+      "fact": {
+        "event": 110,
+        "text": "エラー文言を確認",
+        "kind": "報告",
+        "job": 133,
+        "parent": 128,
+        "run": "checkout-3",
+        "agent": "architect",
+        "content": "available"
+      }
+    },
+    {
+      "at": 147,
+      "step": 3,
+      "actor": "engineer",
+      "state": "talking",
+      "zone": "desk",
+      "speech": "空欄も桁あふれも、捕まえました！",
+      "fact": {
+        "event": 111,
+        "text": "試験結果を提出",
+        "kind": "報告",
+        "job": 134,
+        "parent": 128,
+        "run": "checkout-3",
         "agent": "engineer",
         "content": "available"
       }
     },
     {
-      "at": 145,
-      "step": 3,
-      "actor": "reviewer",
-      "state": "working",
+      "at": 152,
+      "step": 4,
+      "actor": "engineer",
+      "state": "talking",
       "zone": "desk",
-      "speech": "さあ、虫眼鏡の出番です。",
+      "speech": "自信作です。監査、よろしく！",
       "cut": "独立監査",
       "fact": {
-        "event": 110,
-        "text": "独立監査を開始",
-        "kind": "監査",
-        "job": 132,
+        "event": 112,
+        "text": "監査担当に検証を依頼",
+        "kind": "監査依頼",
+        "job": 135,
         "parent": 128,
-        "run": "review-4",
+        "run": "checkout-4",
         "agent": "reviewer",
-        "content": "available"
+        "content": "available",
+        "actor": "agokit"
+      },
+      "cue": {
+        "kind": "visit",
+        "visitor": "engineer",
+        "target": "reviewer",
+        "sourceEvent": 111
       }
     },
     {
-      "at": 162,
-      "step": 3,
+      "at": 160,
+      "step": 4,
       "actor": "reviewer",
       "state": "talking",
       "zone": "desk",
-      "speech": "エラーくん、指定席にいました！",
+      "speech": "どれどれ、虫眼鏡の出番ですね。",
       "fact": {
-        "event": 111,
-        "text": "エラー表示の監査が完了",
-        "kind": "監査",
-        "job": 132,
+        "event": 113,
+        "text": "試験結果を受領",
+        "kind": "応答",
+        "job": 135,
         "parent": 128,
-        "run": "review-4",
+        "run": "checkout-4",
         "agent": "reviewer",
         "content": "available"
+      },
+      "cue": {
+        "kind": "visit",
+        "visitor": "engineer",
+        "target": "reviewer",
+        "sourceEvent": 111
       }
     },
     {
-      "at": 172,
+      "at": 168,
       "step": 4,
+      "actor": "reviewer",
+      "state": "talking",
+      "zone": "desk",
+      "speech": "虫眼鏡でも問題なし。合格です！",
+      "fact": {
+        "event": 114,
+        "text": "エラー表示の監査に合格",
+        "kind": "監査",
+        "job": 135,
+        "parent": 128,
+        "run": "checkout-4",
+        "agent": "reviewer",
+        "content": "available",
+        "branch": "pass"
+      },
+      "cue": {
+        "kind": "review"
+      }
+    },
+    {
+      "at": 178,
+      "step": 5,
+      "actor": "architect",
+      "state": "talking",
+      "zone": "desk",
+      "speech": "次はエラー文言も最初から主役に！",
+      "cut": "振り返り",
+      "fact": {
+        "event": 115,
+        "text": "次回の設計手順を提案",
+        "kind": "振り返り",
+        "job": 136,
+        "parent": 128,
+        "run": "checkout-5",
+        "agent": "architect",
+        "content": "available"
+      },
+      "cue": {
+        "kind": "retrospective",
+        "participants": [
+          "architect",
+          "engineer",
+          "reviewer",
+          "secretary"
+        ],
+        "keep": "試験を並列で進める",
+        "problem": "文言の決定が遅い",
+        "try": "設計時に文言を決める"
+      }
+    },
+    {
+      "at": 206,
+      "step": 6,
       "actor": "secretary",
       "state": "waiting",
       "zone": "desk",
       "speech": "あとは主役のひと押しです。",
       "cut": "オーナーへ報告",
       "fact": {
-        "event": 112,
+        "event": 116,
         "text": "オーナーに承認を依頼",
         "kind": "承認待ち",
-        "job": 133,
+        "job": 137,
         "parent": 128,
-        "run": "review-5",
+        "run": "checkout-6",
         "agent": "secretary",
         "content": "available"
       },

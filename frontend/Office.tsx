@@ -57,6 +57,7 @@ function Room({ room }: { room: Frame["room"] }) {
     () => ({
       office: buildRoom(),
       meeting: sideRoom(false),
+      retrospective: sideRoom(false, true),
       owner: sideRoom(true),
     }),
     [],
@@ -93,7 +94,8 @@ function Actor({
     active &&
     frame.speaking &&
     (scene.state === "talking" || frame.room === "owner");
-  const report = secretary && scene.cue?.kind === "owner";
+  const report = pose.folder || (secretary && scene.cue?.kind === "owner");
+  const reviewing = active && scene.cue?.kind === "review";
   const showSpeech = active && frame.speaking;
   useFrame(({ clock }) => {
     if (!pose.visible) return;
@@ -106,7 +108,8 @@ function Actor({
     head.rotation.y = 0.145 * Math.sin(u * 0.92) + (talking ? 0.17 : 0);
     head.rotation.x =
       (owner && frame.speaking ? 0.1 : 0.037) * Math.cos(u * 2.3) +
-      seat * 0.036;
+      seat * 0.036 +
+      (reviewing ? 0.19 + 0.065 * Math.sin(u * 4) : 0);
     for (let k = 0; k < 2; k++) {
       legs[k].rotation.x = -1.32 * seat + stride * (k ? -0.52 : 0.52);
       knees[k].rotation.x =
@@ -149,15 +152,27 @@ function Actor({
               <div
                 className={
                   "speech " +
-                  (scene.cue ? "spoke" : "bubble" + i) +
-                  (frame.room === "meeting" && pose.x > 2
+                  (scene.cue &&
+                  !reviewing &&
+                  !(scene.cue.kind === "visit" && scene.cue.sourceEvent)
+                    ? "spoke"
+                    : "bubble" + i) +
+                  ((frame.room === "meeting" ||
+                    frame.room === "retrospective") &&
+                  pose.x > 2
                     ? " speaker-right"
                     : "")
                 }
               >
+                {reviewing && scene.fact.branch && (
+                  <strong className={"verdict " + scene.fact.branch}>
+                    {scene.fact.branch === "pass" ? "合格" : "差戻し"}
+                  </strong>
+                )}
                 {scene.speech}
               </div>
             )}
+            {pose.task && <span className={"task slot" + i}>{pose.task}</span>}
             <button disabled={owner} onClick={() => select(i)}>
               <b />
               {name}
@@ -166,6 +181,47 @@ function Actor({
         </Html>
       )}
     </group>
+  );
+}
+function Dispatch({ show, idx, frame }: Props) {
+  const scene = show.scenes[idx],
+    t = frame.dispatch;
+  if (scene.cue?.kind !== "distribute" || t === undefined || t <= 0 || t >= 1)
+    return null;
+  const from = frame.poses[show.cast.findIndex((a) => a.id === scene.actor)];
+  return (
+    <>
+      {scene.cue.assignments.map(({ actor }) => {
+        const i = show.cast.findIndex((a) => a.id === actor),
+          to = frame.poses[i];
+        return (
+          <group
+            key={actor}
+            position={[
+              from.x + (to.x - from.x) * t,
+              1.55 + 1.65 * Math.sin(Math.PI * t),
+              from.z + (to.z - from.z) * t,
+            ]}
+            rotation={[-0.68, 0.39, 0.18 * Math.sin(t * 6)]}
+          >
+            <mesh>
+              <boxGeometry args={[0.78, 0.52, 0.06]} />
+              <meshStandardMaterial color={colors[i]} />
+            </mesh>
+            <mesh position={[0, 0, 0.04]}>
+              <boxGeometry args={[0.68, 0.41, 0.03]} />
+              <meshStandardMaterial color="white" />
+            </mesh>
+            {[0.08, -0.04].map((y) => (
+              <mesh key={y} position={[-0.05, y, 0.06]}>
+                <boxGeometry args={[0.42, 0.045, 0.01]} />
+                <meshStandardMaterial color={colors[i]} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </>
   );
 }
 type Props = {
@@ -212,7 +268,7 @@ export const Office = memo(function Office(p: Props) {
                 ? p.frame.speaking
                   ? scene.speech
                   : p.frame.note
-                : "待機"}
+                : (p.frame.poses[i].task ?? "待機")}
             </button>
           ),
       )}
@@ -253,6 +309,7 @@ export const Office = memo(function Office(p: Props) {
           intensity={0.55}
         />
         <Room room={p.frame.room} />
+        <Dispatch {...p} />
         {p.show.cast.map((a, i) => (
           <Actor
             portal={portal}

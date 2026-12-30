@@ -10,7 +10,7 @@
   "revision": 1,
   "live": false,
   "sample": true,
-  "summary": "検索候補の優先順位を検討し、試験結果を監査します。",
+  "summary": "検索候補の並び順を変更。独立監査で同名候補の試験不足が判明し、差戻しとなりました。",
   "cast": [
     {
       "id": "secretary",
@@ -124,23 +124,27 @@
       "state": "talking",
       "zone": "table",
       "speech": "試験の記録を確認しました。",
-      "cut": "監査完了",
+      "cut": "監査で差戻し",
       "fact": {
         "event": 103,
-        "text": "順位の検証を完了",
+        "text": "同名候補の試験不足で差戻し",
         "kind": "監査",
         "job": 101,
         "parent": 97,
         "run": "review-4",
         "agent": "reviewer",
-        "content": "available"
+        "content": "available",
+        "branch": "revise"
+      },
+      "cue": {
+        "kind": "review"
       }
     },
     {
       "at": 58,
       "step": 3,
       "actor": "secretary",
-      "speech": "検索順位の検証が完了しました。結果をご確認ください。",
+      "speech": "試験に不足があり、差戻しとなりました。",
       "state": "waiting",
       "zone": "desk",
       "cue": {
@@ -149,7 +153,7 @@
       "cut": "オーナーへ報告",
       "fact": {
         "event": 104,
-        "text": "オーナーに監査結果を報告",
+        "text": "オーナーに差戻しを報告",
         "kind": "報告",
         "job": 102,
         "parent": 97,

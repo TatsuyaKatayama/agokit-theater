@@ -34,12 +34,29 @@ import {
   indexAt,
   type Show,
   type Entry,
+  type Scene,
 } from "./model";
 import { Office } from "./Office";
-import { stageAt } from "./stage";
+import { cueKey, stageAt } from "./stage";
 import "./style.css";
 
 const speeds = [1, 2, 5, 10, 30, 60];
+function chapter(s: Scene) {
+  switch (s.cue?.kind) {
+    case "owner":
+      return "オーナーへ報告";
+    case "meeting":
+      return "別室で会議";
+    case "retrospective":
+      return "振り返り · 改善案";
+    case "distribute":
+      return "並列分担 · " + s.fact.text;
+    case "review":
+      return "監査 · " + s.fact.text;
+    default:
+      return s.fact.kind + " · " + s.fact.text;
+  }
+}
 const states = {
   working: "作業中",
   waiting: "確認待ち",
@@ -63,9 +80,25 @@ function Step({ data }: any) {
         ) : null}
       </span>
       <b>{data.title}</b>
-      <small style={{ "--tone": data.color } as React.CSSProperties}>
-        {data.name}
-      </small>
+      {data.people.map(
+        ({
+          name,
+          color,
+          task,
+        }: {
+          name: string;
+          color: string;
+          task?: string;
+        }) => (
+          <small
+            key={color}
+            title={task}
+            style={{ "--tone": color } as React.CSSProperties}
+          >
+            {name}
+          </small>
+        ),
+      )}
       <Handle type="source" position={Position.Bottom} style={{ left: 22 }} />
     </div>
   );
@@ -86,8 +119,18 @@ function Workflow({
   const nodes = useMemo(
     () =>
       show.steps.map((s, i) => {
-        const person = show.cast.findIndex((a) => a.id === s.actor);
         const at = show.scenes.findIndex((x) => x.step === i);
+        const cue = show.scenes.find(
+          (x) => x.step === i && x.cue?.kind === "distribute",
+        )?.cue;
+        const people = (
+          cue?.kind === "distribute"
+            ? cue.assignments
+            : [{ actor: s.actor, task: undefined }]
+        ).map(({ actor, task }) => {
+          const person = show.cast.findIndex((a) => a.id === actor);
+          return { name: show.cast[person].name, color: colors[person], task };
+        });
         return {
           id: String(i),
           type: "step",
@@ -96,8 +139,7 @@ function Workflow({
           height: 38,
           data: {
             title: s.title,
-            name: show.cast[person].name,
-            color: colors[person],
+            people,
             at,
             status:
               current === i ? "now" : at >= 0 && at < idx ? "done" : "next",
@@ -379,9 +421,7 @@ function App() {
   const actor = show.cast.find((a) => a.id === scene.actor)!;
   const frame = stageAt(show, idx, time, end, follow);
   const highlights = show.scenes.filter(
-    (s, i) =>
-      s.cue &&
-      (!i || JSON.stringify(s.cue) !== JSON.stringify(show.scenes[i - 1].cue)),
+    (s, i) => s.cue && (!i || cueKey(s) !== cueKey(show.scenes[i - 1])),
   );
   const projects = Array.from(
     new Set(list.map(identity)),
@@ -394,6 +434,7 @@ function App() {
   );
   const versions = list.filter((x) => identity(x) === identity(show));
   const evidence = show.scenes[detail];
+  const visit = evidence?.cue?.kind === "visit" ? evidence.cue : null;
   const choose = (x: Entry) => {
     setPanel("");
     setSelected(x.id);
@@ -515,12 +556,7 @@ function App() {
                     </option>
                     {highlights.map((s) => (
                       <option value={s.at} key={s.at}>
-                        {clock(s.at)}　
-                        {s.cue?.kind === "owner"
-                          ? "オーナーへ報告"
-                          : s.cue?.kind === "meeting"
-                            ? "別室で会議"
-                            : s.fact.kind + " · " + s.fact.text}
+                        {clock(s.at)}　{chapter(s)}
                       </option>
                     ))}
                   </select>
@@ -557,6 +593,23 @@ function App() {
               reset={reset}
               zoom={zoom}
             />
+            {scene.cue?.kind === "retrospective" &&
+              frame.room === "retrospective" && (
+                <div className="notes">
+                  <div>
+                    <strong>続ける</strong>
+                    {scene.cue.keep}
+                  </div>
+                  <div>
+                    <strong>課題</strong>
+                    {scene.cue.problem}
+                  </div>
+                  <div>
+                    <strong>次に試す</strong>
+                    {scene.cue.try}
+                  </div>
+                </div>
+              )}
             <div className="zooms">
               <button
                 title="拡大"
@@ -785,11 +838,18 @@ function App() {
                     .filter(([k]) => !["text", "kind", "agent"].includes(k))
                     .map(([k, v]) => (
                       <div key={k}>
-                        <dt>{k}</dt>
+                        <dt>{k === "actor" ? "記録上の実行者" : k}</dt>
                         <dd>{v}</dd>
                       </div>
                     ))}
                 </dl>
+                {visit?.sourceEvent && (
+                  <p>
+                    演出上の引き継ぎ　#{visit.sourceEvent}　
+                    {show.cast.find((a) => a.id === visit.visitor)?.name} →{" "}
+                    {show.cast.find((a) => a.id === visit.target)?.name}
+                  </p>
+                )}
                 <small>演出上のセリフ ・ {show.by}</small>
                 <blockquote>{evidence.speech}</blockquote>
               </>

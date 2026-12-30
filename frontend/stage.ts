@@ -1,7 +1,7 @@
 import type { Show, Scene } from "./model";
 
 type Point = [number, number];
-export type Room = "office" | "meeting" | "owner";
+export type Room = "office" | "meeting" | "retrospective" | "owner";
 export const desks = [
   [-3.14, -1.8, 0.38],
   [0.68, -1.92, 0.32],
@@ -15,6 +15,8 @@ export type Pose = {
   walk: number;
   seat: number;
   visible: boolean;
+  folder?: boolean;
+  task?: string;
 };
 export type Frame = {
   room: Room;
@@ -22,6 +24,7 @@ export type Frame = {
   speaking: boolean;
   note: string;
   fade: number;
+  dispatch?: number;
 };
 const aisle = 0.32;
 const exit: Point = [5.7, aisle];
@@ -44,7 +47,7 @@ const visits: Point[] = [
   [-1.76, -2.17],
   [-0.68, -1.63],
   [-0.63, 1.14],
-  [2.15, 1.37],
+  [1.84, 1.37],
 ];
 export const seats: Point[] = [
   [2.32, 0.4],
@@ -111,12 +114,15 @@ function walk(
     visible: true,
   };
 }
-function cueKey(s: Scene) {
+export function cueKey(s: Scene) {
   const cue = s.cue;
   if (!cue) return "";
   if (cue.kind === "meeting") return "meeting/" + cue.participants.join("/");
-  if (cue.kind === "visit") return "visit/" + cue.visitor + "/" + cue.target;
-  return "owner";
+  if (cue.kind === "visit")
+    return (
+      "visit/" + cue.visitor + "/" + cue.target + "/" + (cue.sourceEvent ?? "")
+    );
+  return cue.kind === "owner" ? "owner" : String(s.fact.event);
 }
 export function stageAt(
   show: Show,
@@ -155,6 +161,34 @@ export function stageAt(
     : time - start;
   const t = clamp(elapsed / duration);
   const name = (id: string) => show.cast[index(id)].name;
+  if (cue?.kind === "distribute") {
+    const sender = poses[index(scene.actor)];
+    const travel = smooth((t - 0.1) / 0.25);
+    frame.dispatch = travel;
+    sender.seat = 1 - smooth(Math.min(t, 1 - t) / 0.09);
+    for (const a of cue.assignments) {
+      const i = index(a.actor),
+        recipient = poses[i];
+      recipient.yaw = blend(
+        recipient.yaw,
+        bearing(home(i), home(index(scene.actor))),
+        0.7 * smooth(t / 0.12) * smooth((0.5 - t) / 0.15),
+      );
+      if (travel === 1) recipient.task = a.task;
+    }
+    frame.note = "並列分担 · " + cue.assignments.length + "名";
+    return frame;
+  }
+  if (cue?.kind === "review") {
+    poses[index(scene.actor)].folder = true;
+    frame.note =
+      scene.fact.branch === "pass"
+        ? "監査合格"
+        : scene.fact.branch === "revise"
+          ? "差戻し"
+          : "監査 · 判定未確認";
+    return frame;
+  }
   if (!cue || cue.kind === "visit") {
     if (!cue && scene.zone === "desk") return frame;
     const i = index(cue ? cue.visitor : scene.actor);
@@ -181,6 +215,7 @@ export function stageAt(
         0.77 * smooth((progress - 0.6) / 0.39),
       );
     frame.speaking = progress >= 1;
+    if (cue?.sourceEvent) poses[t < 0.5 ? i : j].folder = true;
     if (!frame.speaking)
       frame.note =
         t > 0.5 ? "自席へ移動中" : cue ? name(cue.target) + "の席へ" : "移動中";
@@ -194,7 +229,7 @@ export function stageAt(
   const endOfWalk = owner ? 0.67 : 0.48;
   const timeToLeave = owner ? 2 : 0.72;
   const outside = t >= cut && t < back;
-  frame.room = outside ? (owner ? "owner" : "meeting") : "office";
+  frame.room = outside ? cue.kind : "office";
   frame.fade =
     1 -
     smooth((Math.min(Math.abs(t - cut), Math.abs(t - back)) * duration) / 0.27);
@@ -206,7 +241,10 @@ export function stageAt(
     : t < endOfWalk
       ? "会議室へ移動中"
       : t < timeToLeave
-        ? "会議中 · " + members.length + "名"
+        ? (cue.kind === "retrospective" ? "振り返り" : "会議中") +
+          " · " +
+          members.length +
+          "名"
         : "オフィスへ移動中";
   const queue = [...members].sort((a, b) => [3, 1, 2, 0][a] - [3, 1, 2, 0][b]);
   for (const [i, p] of poses.entries()) {

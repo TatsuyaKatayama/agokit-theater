@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from organizations.director.workflows import direct
+from director.script import check
 
 
 class DirectorTest(unittest.IsolatedAsyncioTestCase):
@@ -33,6 +34,37 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
         for row in (dict(self.row,project='other'),dict(self.row,id=0)):
             with self.assertRaises(ValueError):
                 direct.records_for(self.config,[row],0)
+
+    def test_review_run_requires_explicit_job_and_verdict(self):
+        row = dict(self.row, kind='finish', job=None, run='review-1', actor='agokit',
+                   workflow='review', state='completed', branch='revise')
+        self.assertEqual(direct.records_for(self.config,[row],0), ([],2))
+        config = dict(self.config, runs={'review-1':102})
+        def record(**fields):
+            return direct.records_for(config,[dict(row,**fields)],0)[0][0]
+        self.assertEqual(record()['jobLink'], 'run')
+        self.assertEqual(record()['job'], 102)
+        self.assertEqual(record()['actor'], 'agokit')
+        self.assertEqual(record()['branch'], 'revise')
+        self.assertEqual(record(branch='pass')['branch'], 'pass')
+        for change in [dict(branch=None),dict(kind='start'),dict(workflow='meeting')]:
+            self.assertNotIn('branch', record(**change))
+        self.assertEqual(direct.records_for(config,[dict(row,job=999)],0), ([],2))
+
+    def test_script_handoff_and_workflow_cues(self):
+        show = json.loads(Path('samples/checkout-01.json').read_bytes())
+        brief = dict(cast=show['cast'], records=[s['fact'] for s in show['scenes']])
+        scenes = [dict(event=s['fact']['event'], **{k:v for k,v in s.items()
+                  if k not in ('fact','at','step')}) for s in show['scenes']]
+        draft = dict(summary='試験', scenes=scenes)
+        self.assertEqual(check(brief,draft), draft)
+        handoff = next(s for s in scenes if s['event']==112)
+        brief['previous_events'] = [dict(event=111,actor='engineer')]
+        check(brief,dict(summary='引継ぎ',scenes=[handoff]))
+        for cue in [dict(kind='review',branch='pass'),dict(handoff['cue'],sourceEvent=999),
+                    dict(kind='distribute',assignments=[])]:
+            with self.assertRaises(ValueError):
+                check(brief,dict(summary='試験',scenes=[dict(handoff,cue=cue)]))
 
     async def test_no_delta(self):
         with patch.object(direct,'collect',return_value=([],5)):
