@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import WS from "ws";
-import { serve, catalog } from "../backend/server.mjs";
+import { serve, catalog, scanLibrary } from "../backend/server.mjs";
 import { compose, publish } from "../director/publish.mjs";
 import { validate } from "../contracts/check.mjs";
 
@@ -144,4 +144,32 @@ test("invalid archive fails closed", async (t) => {
   const path = await setup(t);
   await writeFile(join(path, "bad.json"), "{}");
   await assert.rejects(catalog(path));
+});
+test("catalog reuses unchanged scripts, invalidates replacements and rejects ambiguous revisions", async (t) => {
+  const path = await setup(t);
+  const id = await publish(path, batch());
+  const initial = await scanLibrary(path);
+  assert.equal(await scanLibrary(path, initial), initial);
+  const alt = await publish(path, batch(1, "comedy"));
+  const next = await scanLibrary(path, initial);
+  assert.equal(next.shows.get(id), initial.shows.get(id));
+  assert.equal(next.entries.get(id).cacheTag, initial.entries.get(id).cacheTag);
+  assert.ok(next.shows.has(alt));
+  const copy = { ...initial.shows.get(id), id: "copy" };
+  await writeFile(join(path, "copy.json"), JSON.stringify(copy));
+  await assert.rejects(scanLibrary(path, next), /Duplicate scenario version/);
+  assert.equal(next.shows.size, 2);
+  await rm(join(path, "copy.json"));
+  await rm(join(path, alt + ".json"));
+  await writeFile(
+    join(path, id + ".json"),
+    JSON.stringify({ ...initial.shows.get(id), title: "変更後のサンプル" }),
+  );
+  const changed = await scanLibrary(path, next);
+  assert.equal(changed.shows.size, 1);
+  assert.notEqual(
+    changed.entries.get(id).cacheTag,
+    next.entries.get(id).cacheTag,
+  );
+  assert.equal(changed.shows.get(id).title, "変更後のサンプル");
 });

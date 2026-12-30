@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve, join, extname, sep } from "node:path";
 import { readdir, readFile, stat, realpath } from "node:fs/promises";
@@ -13,25 +14,64 @@ const types = {
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
 };
-export async function catalog(folder) {
-  const library = new Map();
+async function inventory(folder) {
   const entries = await readdir(folder, { withFileTypes: true });
+  const files = new Map();
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (
       !entry.isFile() ||
       !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.json$/.test(entry.name)
     )
       continue;
-    const path = join(folder, entry.name);
-    if ((await stat(path)).size > 8 * 1024 * 1024)
-      throw Error("Oversize file " + entry.name);
-    const raw = await readFile(path, "utf8");
-    const data = validate(JSON.parse(raw));
-    if (data.id + ".json" !== entry.name || library.has(data.id))
-      throw Error("Invalid identity " + entry.name);
-    library.set(data.id, data);
+    const info = await stat(join(folder, entry.name), { bigint: true });
+    if (info.size > 8 * 1024 * 1024) throw Error("Oversize file " + entry.name);
+    files.set(
+      entry.name,
+      [info.ino, info.size, info.mtimeNs, info.ctimeNs].join("/"),
+    );
   }
-  return library;
+  return files;
+}
+
+// Reuse only validated files. Install the complete snapshot after all checks pass.
+export async function scanLibrary(folder, previous) {
+  const files = await inventory(folder);
+  if (
+    previous &&
+    files.size === previous.files.size &&
+    [...files].every(([name, stamp]) => previous.files.get(name) === stamp)
+  )
+    return previous;
+  const shows = new Map(),
+    entries = new Map(),
+    versions = new Set();
+  for (const [name, stamp] of files) {
+    const id = name.slice(0, -5);
+    let data;
+    if (previous?.files.get(name) === stamp) {
+      data = previous.shows.get(id);
+      entries.set(id, previous.entries.get(id));
+    } else {
+      data = validate(JSON.parse(await readFile(join(folder, name), "utf8")));
+      if (data.id !== id) throw Error("Invalid identity " + name);
+      const { cast, steps, scenes, ...meta } = data;
+      entries.set(id, { ...meta, cacheTag: randomUUID() });
+    }
+    const key = [
+      data.org,
+      data.project,
+      data.job,
+      data.director,
+      data.revision,
+    ].join("/");
+    if (versions.has(key)) throw Error("Duplicate scenario version " + name);
+    versions.add(key);
+    shows.set(id, data);
+  }
+  return { files, shows, entries };
+}
+export async function catalog(folder) {
+  return (await scanLibrary(folder)).shows;
 }
 
 export async function serve({
@@ -48,7 +88,7 @@ export async function serve({
         appType: "spa",
       })
     : null;
-  let library = await catalog(folder);
+  let library = await scanLibrary(folder);
   const peers = new WebSocketServer({ noServer: true, maxPayload: 512 });
   const allowed = (req) =>
     ["127.0.0.1", "localhost"].some(
@@ -70,11 +110,9 @@ export async function serve({
       if (path.startsWith("/api/")) {
         const result =
           path === "/api/shows"
-            ? [...library.values()].map(
-                ({ cast, steps, scenes, ...meta }) => meta,
-              )
+            ? [...library.entries.values()]
             : path.startsWith("/api/shows/")
-              ? library.get(path.slice(11))
+              ? library.shows.get(path.slice(11))
               : null;
         if (!result) return error(404);
         res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -97,31 +135,14 @@ export async function serve({
     if (req.url !== "/updates" || !allowed(req)) return socket.destroy();
     peers.handleUpgrade(req, socket, head, (ws) => ws.send("catalog"));
   });
-  let checking = false,
-    stamp = "";
-  async function fingerprint() {
-    const entries = await readdir(folder, { withFileTypes: true });
-    return JSON.stringify(
-      await Promise.all(
-        entries
-          .filter((e) => e.isFile() && e.name.endsWith(".json"))
-          .map(async (e) => {
-            const s = await stat(join(folder, e.name));
-            return [e.name, s.size, s.mtimeMs];
-          }),
-      ),
-    );
-  }
-  stamp = await fingerprint();
+  let checking = false;
   const timer = setInterval(async () => {
     if (checking) return;
     checking = true;
     try {
-      const next = await fingerprint();
-      if (next !== stamp) {
-        const fresh = await catalog(folder);
+      const fresh = await scanLibrary(folder, library);
+      if (fresh !== library) {
         library = fresh;
-        stamp = next;
         for (const peer of peers.clients) peer.send("catalog");
       }
     } catch {

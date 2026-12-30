@@ -23,6 +23,11 @@ try {
     viewport: { width: 1440, height: 900 },
   });
   const errors = [];
+  const scripts = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.pathname.startsWith("/api/shows/")) scripts.push(url.pathname);
+  });
   page.on("pageerror", (e) => {
     errors.push(e.message);
     console.error(e.message);
@@ -96,14 +101,33 @@ try {
   await moveTo(17);
   await page.waitForSelector('.stage[data-room="office"]');
   await page.screenshot({ path: "artifacts/visit.png" });
+  const beforePlayback = scripts.length;
   await page.getByLabel("再生速度").selectOption("5");
   await page.getByTitle("最初から").click();
   await page.locator(".play").click();
   await page.waitForTimeout(800);
   await page.locator(".play").click();
-  assert.ok(Number(await page.getByLabel("再生位置").inputValue()) > 0);
+  assert.ok(Number(await page.getByLabel("再生位置").inputValue()) >= 2);
+  await moveTo(210);
+  await page.getByLabel("再生速度").selectOption("60");
+  await page.locator(".play").click();
+  await page.waitForFunction(
+    () => document.querySelector("input[type=range]").value === "220",
+  );
+  await page.getByTitle("再生", { exact: true }).click();
+  await page.waitForFunction(
+    () => Number(document.querySelector("input[type=range]").value) < 150,
+  );
+  await page.getByTitle("一時停止").click();
+  assert.equal(scripts.length, beforePlayback);
   await page.locator(".project>button").click();
-  await page.locator(".menu button").last().click();
+  await page.getByLabel("案件の状態").selectOption("live");
+  await page.waitForSelector("text=該当する案件がありません");
+  await page.getByLabel("案件の状態").selectOption("past");
+  await page.getByLabel("案件を検索").fill("#97");
+  assert.equal(await page.locator(".menu button").count(), 1);
+  await page.locator(".menu button").click();
+  await page.waitForSelector(".project>button:has-text('検索機能の改善')");
   await page.waitForSelector("text=設計の席へ");
   await moveTo(6);
   await page.waitForSelector("text=検索をもっと速くしましょう。");
@@ -113,7 +137,7 @@ try {
   assert.ok(
     await page.evaluate(() => document.documentElement.scrollWidth <= 390),
   );
-  async function emit(revision) {
+  async function emit(revision, live = true) {
     const id = "stream-" + revision;
     const entry = {
       ...source,
@@ -122,13 +146,18 @@ try {
       job: 301,
       title: "ライブ試験",
       revision,
-      live: true,
+      live,
     };
     entry.scenes = entry.scenes.slice(0, revision + 1);
     await writeFile(join(folder, id + ".json"), JSON.stringify(entry));
   }
+  const beforeUpdate = scripts.length;
   await emit(1);
   await page.locator(".project>button").click();
+  await page.getByLabel("案件の状態").selectOption("live");
+  await page.waitForSelector(".menu button");
+  assert.equal(scripts.length, beforeUpdate);
+  await page.screenshot({ path: "artifacts/project-mobile.png" });
   await page.locator(".menu button").filter({ hasText: "ライブ試験" }).click();
   await page.waitForSelector(".mode .live");
   await emit(2);
@@ -142,7 +171,7 @@ try {
   await page.waitForSelector(".verdict.revise");
   await page.screenshot({ path: "artifacts/revise-mobile.png" });
   await page.locator(".director>button").click();
-  await page.locator(".menu button").first().click();
+  await page.locator(".menu button").filter({ hasText: "v1" }).click();
   await page.waitForSelector(".mode span:not(.live)");
   await page.waitForFunction(
     () => document.querySelector("input[type=range]").value === "21",
@@ -150,6 +179,13 @@ try {
   assert.equal(await page.getByLabel("再生位置").inputValue(), "21");
   await moveTo(17);
   await page.waitForSelector("text=完全一致を優先しましょう。");
+  await emit(4, false);
+  await page.locator(".project>button").click();
+  await page.getByLabel("案件の状態").selectOption("past");
+  await page.locator(".menu button").filter({ hasText: "ライブ試験" }).click();
+  await page.waitForSelector(".director b:has-text('v4')");
+  assert.equal(await page.locator(".toLive").count(), 0);
+  assert.equal(scripts.at(-1), "/api/shows/stream-4");
   assert.deepEqual(errors, []);
   console.log(
     "WebGL, seeking, evidence, direction, speed, cases, mobile layout OK",
