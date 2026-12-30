@@ -167,6 +167,32 @@ header {
 .director .menu {
   right: 0;
 }
+.project .menu {
+  width: min(375px, 92vw);
+}
+.project-search {
+  display: flex;
+  gap: 8px;
+  margin: 0 6px 6px;
+}
+.project-search input,
+.project-search select {
+  background: #f6f8fc;
+  border: 1px solid #dce2eb;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 13px;
+}
+.project-search input {
+  flex: 1;
+  min-width: 0;
+  cursor: text;
+}
+.project .menu p {
+  color: #63738c;
+  font-size: 13px;
+  text-align: center;
+}
 .menu h3 {
   font-size: 12px;
   color: #6b7a97;

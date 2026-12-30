@@ -30,6 +30,9 @@ import {
   clock,
   colors,
   identity,
+  indexLibrary,
+  series,
+  advance,
   duration,
   indexAt,
   type Show,
@@ -208,8 +211,64 @@ function Workflow({
     </section>
   );
 }
+function ProjectMenu({
+  projects,
+  show,
+  choose,
+}: {
+  projects: Entry[];
+  show: Show;
+  choose: (entry: Entry) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const term = query.trim().toLowerCase();
+  const matches = projects.filter(
+    (p) =>
+      (status === "all" || p.live === (status === "live")) &&
+      [p.title, p.org, p.project, "#" + p.job].some((s) =>
+        s.toLowerCase().includes(term),
+      ),
+  );
+  return (
+    <div className="menu">
+      <h3>案件を選択</h3>
+      <div className="project-search">
+        <input
+          type="search"
+          aria-label="案件を検索"
+          placeholder="案件名・組織・ジョブ番号"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="案件の状態"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="all">すべて</option>
+          <option value="live">進行中</option>
+          <option value="past">過去</option>
+        </select>
+      </div>
+      {!matches.length && <p>該当する案件がありません</p>}
+      {matches.map((p) => (
+        <button key={identity(p)} onClick={() => choose(p)}>
+          <span>
+            {p.title}
+            <small>
+              {p.sample ? "サンプル" : p.org} ・ {p.project} / #{p.job} ・{" "}
+              {p.live ? "進行中" : "過去"}
+            </small>
+          </span>
+          {identity(p) === identity(show) ? <Check /> : <ChevronRight />}
+        </button>
+      ))}
+    </div>
+  );
+}
 function App() {
-  const [list, setList] = useState<Entry[]>([]);
+  const [library, setLibrary] = useState(() => indexLibrary([]));
   const [selected, setSelected] = useState("");
   const [show, setShow] = useState<Show>();
   const [notice, setNotice] = useState("");
@@ -229,6 +288,7 @@ function App() {
   const [banner, setBanner] = useState("");
   const [tick, setTick] = useState(0);
   const last = useRef<Show | undefined>(undefined);
+  const lastTag = useRef<string | undefined>(undefined);
   const log = useRef<HTMLDivElement>(null);
   const idx = show ? indexAt(show, time) : 0;
   const end = show ? duration(show) : 1;
@@ -261,14 +321,19 @@ function App() {
     const c = new AbortController();
     get("", c.signal)
       .then((entries: Entry[]) => {
-        setList(entries);
+        const catalog = indexLibrary(entries);
+        setLibrary(catalog);
         if (!entries.length) {
           setNotice("上演できるシナリオがありません");
           setShow(undefined);
+          last.current = undefined;
+          setSelected("");
+          setPlaying(false);
+          setFollow(false);
           return;
         }
         setSelected((old) =>
-          entries.some((item) => item.id === old) ? old : entries[0].id,
+          catalog.byId.has(old) ? old : catalog.projects[0].id,
         );
         setNotice("");
       })
@@ -278,35 +343,33 @@ function App() {
     return () => c.abort();
   }, [tick]);
   useEffect(() => {
-    if (!selected || !list.some((x) => x.id === selected)) return;
+    const entry = library.byId.get(selected);
+    if (
+      !entry ||
+      (last.current?.id === selected && entry.cacheTag === lastTag.current)
+    )
+      return;
     const c = new AbortController();
     get("/" + selected, c.signal)
       .then((next: Show) => {
         const old = last.current;
-        const switched = old?.id !== next.id;
-        if (switched) {
-          const newest = !list.some(
-            (other) =>
-              identity(other) === identity(next) &&
-              other.director === next.director &&
-              other.revision > next.revision,
-          );
-          const atEdge = next.live && (newest || !old);
-          setTime((t) =>
-            atEdge
-              ? next.scenes.at(-1)!.at
-              : old && identity(old) === identity(next)
-                ? Math.min(t, duration(next))
-                : !old && next.sample && next.project === "checkout"
-                  ? 79
-                  : 0,
-          );
-          setFollow(atEdge);
-          setFilter(-1);
-          setDetail(-1);
-          setPlaying(false);
-          last.current = next;
-        }
+        const atEdge =
+          next.live && library.latest.get(series(next))?.id === next.id;
+        setTime((t) =>
+          atEdge
+            ? next.scenes.at(-1)!.at
+            : old && identity(old) === identity(next)
+              ? Math.min(t, duration(next))
+              : !old && next.sample && next.project === "checkout"
+                ? Math.min(79, duration(next))
+                : 0,
+        );
+        setFollow(atEdge);
+        setFilter(-1);
+        setDetail(-1);
+        setPlaying(false);
+        last.current = next;
+        lastTag.current = entry.cacheTag;
         setShow(next);
         setNotice("");
       })
@@ -314,17 +377,13 @@ function App() {
         if (!c.signal.aborted) setNotice("シナリオを読み込めません");
       });
     return () => c.abort();
-  }, [selected, list]);
+  }, [selected, library]);
   useEffect(() => {
     if (!follow || !show) return;
-    const latest = list
-      .filter(
-        (x) => identity(x) === identity(show) && x.director === show.director,
-      )
-      .sort((a, b) => b.revision - a.revision)[0];
+    const latest = library.latest.get(series(show));
     if (latest && latest.revision > show.revision) setSelected(latest.id);
     setTime(show.scenes.at(-1)!.at);
-  }, [show, follow, list]);
+  }, [show, follow, library]);
   const seek = useCallback(
     (n: number) => {
       setFollow(false);
@@ -349,21 +408,9 @@ function App() {
     let before = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now(),
-        dt = ((now - before) * speed) / 1000;
+        dt = (now - before) / 1000;
       before = now;
-      setTime((t) => {
-        const i = indexAt(show, t),
-          next = show.scenes[i + 1]?.at;
-        if (
-          skip &&
-          next &&
-          !show.scenes[i].cue &&
-          next - t > 4 &&
-          t - show.scenes[i].at > 3
-        )
-          return next;
-        return Math.min(end, t + dt);
-      });
+      setTime((t) => advance(show, t, end, dt, speed, skip));
     }, 40);
     return () => clearInterval(timer);
   }, [playing, speed, skip, show, end]);
@@ -423,16 +470,8 @@ function App() {
   const highlights = show.scenes.filter(
     (s, i) => s.cue && (!i || cueKey(s) !== cueKey(show.scenes[i - 1])),
   );
-  const projects = Array.from(
-    new Set(list.map(identity)),
-    (key) =>
-      list
-        .filter((x) => identity(x) === key)
-        .sort(
-          (a, b) => Number(b.live) - Number(a.live) || b.revision - a.revision,
-        )[0],
-  );
-  const versions = list.filter((x) => identity(x) === identity(show));
+  const versions = library.versions.get(identity(show)) ?? [];
+  const activeSeries = library.latest.get(series(show));
   const evidence = show.scenes[detail];
   const visit = evidence?.cue?.kind === "visit" ? evidence.cue : null;
   const choose = (x: Entry) => {
@@ -461,32 +500,23 @@ function App() {
             <ChevronDown />
           </button>
           {panel === "project" && (
-            <div className="menu">
-              <h3>案件を選択</h3>
-              {projects.map((p) => (
-                <button key={identity(p)} onClick={() => choose(p)}>
-                  <span>
-                    {p.title}
-                    <small>
-                      {p.sample ? "サンプル" : p.org} {p.live ? "・進行中" : ""}{" "}
-                      ・ {p.project} / #{p.job}
-                    </small>
-                  </span>
-                  {identity(p) === identity(show) ? (
-                    <Check />
-                  ) : (
-                    <ChevronRight />
-                  )}
-                </button>
-              ))}
-            </div>
+            <ProjectMenu
+              projects={library.projects}
+              show={show}
+              choose={choose}
+            />
           )}
         </div>
         <div className="picker director">
           <button onClick={() => toggle("director")}>
             <Clapperboard />
             <span>演出</span>
-            <b>{show.by}</b>
+            <b>
+              {show.by}
+              {versions.some(
+                (v) => v.director === show.director && v.id !== show.id,
+              ) && " v" + show.revision}
+            </b>
             <ChevronDown />
           </button>
           {panel === "director" && (
@@ -498,13 +528,11 @@ function App() {
                     {v.by}
                     <small>
                       {v.director} ・ v{v.revision}
-                      {v.live &&
-                      !versions.some(
-                        (x) =>
-                          x.director === v.director && x.revision > v.revision,
-                      )
-                        ? " ・ 進行中"
-                        : ""}
+                      {library.latest.get(series(v))?.id === v.id
+                        ? v.live
+                          ? " ・ 進行中"
+                          : " ・ 最新版"
+                        : " ・ 旧版"}
                     </small>
                   </span>
                   {v.id === show.id && <Check />}
@@ -705,7 +733,7 @@ function App() {
                 {clock(time)} <span>/ {clock(end)}</span>
               </div>
               <div className="spacer" />
-              {show.live && (
+              {activeSeries?.live && (
                 <button
                   className="toLive"
                   onClick={() => {
