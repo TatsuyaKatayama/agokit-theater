@@ -36,7 +36,7 @@ export function compose({ meta, records, draft }, previous) {
   const start = Date.parse(
     scenes[0]?.fact.time ?? facts.get(draft.scenes[0].event)?.time,
   );
-  for (const { event, actor, state, zone, speech, cut } of draft.scenes) {
+  for (const { event, actor, state, zone, speech, cut, cue } of draft.scenes) {
     const source = facts.get(event);
     const last = scenes.at(-1);
     if (!source || event <= (last?.fact.event ?? 0))
@@ -54,6 +54,7 @@ export function compose({ meta, records, draft }, previous) {
       zone,
       speech,
       ...(cut === undefined ? {} : { cut }),
+      ...(cue === undefined ? {} : { cue }),
       step,
       fact,
       at,

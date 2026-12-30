@@ -1,0 +1,260 @@
+import type { Show, Scene } from "./model";
+
+type Point = [number, number];
+export type Room = "office" | "meeting" | "owner";
+export const desks = [
+  [-3.14, -1.8, 0.38],
+  [0.68, -1.92, 0.32],
+  [-1.95, 1.44, 0.28],
+  [3.42, 1.47, 0.28],
+];
+export type Pose = {
+  x: number;
+  z: number;
+  yaw: number;
+  walk: number;
+  seat: number;
+  visible: boolean;
+};
+export type Frame = {
+  room: Room;
+  poses: Pose[];
+  speaking: boolean;
+  note: string;
+  fade: number;
+};
+const aisle = 0.32;
+const exit: Point = [5.7, aisle];
+const exits: Point[][] = [
+  [
+    [-1.38, -2.35],
+    [-1.22, aisle],
+  ],
+  [
+    [2.34, -2.38],
+    [2.64, aisle],
+  ],
+  [
+    [-0.76, 1.07],
+    [-0.52, aisle],
+  ],
+  [[3.32, aisle]],
+];
+const visits: Point[] = [
+  [-1.76, -2.17],
+  [-0.68, -1.63],
+  [-0.63, 1.14],
+  [2.15, 1.37],
+];
+export const seats: Point[] = [
+  [2.32, 0.4],
+  [0.92, -1.04],
+  [-1.07, -1.04],
+  [-2.32, 0.4],
+];
+export const roomEntry: Point = [-4.65, 1.93];
+export const ownerSeat: Point = [1.2, -0.68];
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n));
+const home = (i: number): Point => [desks[i][0], desks[i][1]];
+const bearing = ([x, z]: Point, [a, b]: Point) => Math.atan2(a - x, b - z);
+const blend = (a: number, b: number, t: number) =>
+  a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * smooth(t);
+const dist = ([x, z]: Point, [a, b]: Point) => Math.hypot(a - x, b - z);
+function pose([x, z]: Point, yaw: number, seat = 0): Pose {
+  return { x, z, yaw, walk: 0, seat, visible: true };
+}
+function routeTo(i: number, j: number): Point[] {
+  const [x, z] = visits[j];
+  if (i === 0 && j === 1) return [home(i), [-1.77, -2.3], [x, z]];
+  if (i === 1 && j === 0) return [home(i), [-0.56, -1.56], [x, z]];
+  const via: Point[] = [...exits[i]];
+  if (Math.abs(via.at(-1)![0] - x) > 0.2) via.push([x, aisle]);
+  return [home(i), ...via, [x, z]];
+}
+// Distance along a polyline determines both gait and heading, independent of frame rate.
+function walk(
+  points: Point[],
+  progress: number,
+  start: Pose,
+  finish: Pose,
+): Pose {
+  if (progress <= 0) return start;
+  if (progress >= 1) return finish;
+  const lengths = points.slice(1).map((b, i) => dist(points[i], b));
+  const length = lengths.reduce((a, b) => a + b, 0);
+  const travel = clamp((progress - 0.075) / 0.85);
+  let left = travel * length,
+    index = 0;
+  while (index < lengths.length - 1 && left > lengths[index])
+    left -= lengths[index++];
+  const a = points[index],
+    b = points[index + 1],
+    t = left / lengths[index];
+  let yaw = bearing(a, b);
+  if (index > 0 && t < 0.22)
+    yaw = blend(bearing(points[index - 1], a), yaw, 0.5 + t / 0.44);
+  if (index + 2 < points.length && t > 0.78)
+    yaw = blend(yaw, bearing(b, points[index + 2]), (t - 0.78) / 0.44);
+  yaw = blend(start.yaw, yaw, progress / 0.14);
+  yaw = blend(yaw, finish.yaw, (progress - 0.86) / 0.14);
+  return {
+    x: a[0] + (b[0] - a[0]) * t,
+    z: a[1] + (b[1] - a[1]) * t,
+    yaw,
+    seat:
+      start.seat * (1 - smooth(progress / 0.1)) +
+      finish.seat * smooth((progress - 0.9) / 0.1),
+    walk:
+      Math.sin(travel * length * 5.85) *
+      Math.min(1, travel * 10, (1 - travel) * 10),
+    visible: true,
+  };
+}
+function cueKey(s: Scene) {
+  const cue = s.cue;
+  if (!cue) return "";
+  if (cue.kind === "meeting") return "meeting/" + cue.participants.join("/");
+  if (cue.kind === "visit") return "visit/" + cue.visitor + "/" + cue.target;
+  return "owner";
+}
+export function stageAt(
+  show: Show,
+  idx: number,
+  time: number,
+  end: number,
+  follow = false,
+): Frame {
+  const scene = show.scenes[idx],
+    cue = scene.cue;
+  const index = (id: string) => show.cast.findIndex((a) => a.id === id);
+  const poses = show.cast.map((_, i) => pose(home(i), desks[i][2], 1));
+  const frame: Frame = {
+    room: "office",
+    poses,
+    speaking: true,
+    note: "",
+    fade: 0,
+  };
+  let first = idx,
+    last = idx;
+  if (cue) {
+    const key = cueKey(scene);
+    while (first > 0 && cueKey(show.scenes[first - 1]) === key) first--;
+    while (
+      last + 1 < show.scenes.length &&
+      cueKey(show.scenes[last + 1]) === key
+    )
+      last++;
+  }
+  const start = show.scenes[first].at;
+  const duration = (show.scenes[last + 1]?.at ?? end) - start;
+  // LIVE holds on the performance, not on the first frame of the walk.
+  const elapsed = follow
+    ? duration * (cue?.kind === "owner" ? 0.83 : 0.59)
+    : time - start;
+  const t = clamp(elapsed / duration);
+  const name = (id: string) => show.cast[index(id)].name;
+  if (!cue || cue.kind === "visit") {
+    if (!cue && scene.zone === "desk") return frame;
+    const i = index(cue ? cue.visitor : scene.actor);
+    const j = cue ? index(cue.target) : -1;
+    const route: Point[] =
+      j >= 0
+        ? routeTo(i, j)
+        : [
+            home(i),
+            ...exits[i],
+            scene.zone === "board" ? [-0.57, -2.63] : [0.73, 1.68],
+          ];
+    const point = route.at(-1)!;
+    const progress =
+      Math.min(elapsed, duration - elapsed) / Math.min(3.2, duration * 0.29);
+    const finish = pose(point, j >= 0 ? bearing(point, home(j)) : 0.48);
+    poses[i] = walk(route, progress, poses[i], finish);
+    if (t > 0.5 && progress < 1)
+      poses[i].yaw += Math.PI * smooth(Math.min(progress, 1 - progress) * 9);
+    if (j >= 0)
+      poses[j].yaw = blend(
+        poses[j].yaw,
+        bearing(home(j), point),
+        0.77 * smooth((progress - 0.6) / 0.39),
+      );
+    frame.speaking = progress >= 1;
+    if (!frame.speaking)
+      frame.note =
+        t > 0.5 ? "自席へ移動中" : cue ? name(cue.target) + "の席へ" : "移動中";
+    else if (cue) frame.note = name(cue.visitor) + " → " + name(cue.target);
+    return frame;
+  }
+  const owner = cue.kind === "owner";
+  const members = owner ? [index(scene.actor)] : cue.participants.map(index);
+  const cut = owner ? 0.42 : 0.26;
+  const back = owner ? 2 : 0.855;
+  const endOfWalk = owner ? 0.67 : 0.48;
+  const timeToLeave = owner ? 2 : 0.72;
+  const outside = t >= cut && t < back;
+  frame.room = outside ? (owner ? "owner" : "meeting") : "office";
+  frame.fade =
+    1 -
+    smooth((Math.min(Math.abs(t - cut), Math.abs(t - back)) * duration) / 0.27);
+  frame.speaking = t >= endOfWalk && t < timeToLeave;
+  frame.note = owner
+    ? frame.speaking
+      ? "オーナーに報告"
+      : "オーナーのもとへ"
+    : t < endOfWalk
+      ? "会議室へ移動中"
+      : t < timeToLeave
+        ? "会議中 · " + members.length + "名"
+        : "オフィスへ移動中";
+  const queue = [...members].sort((a, b) => [3, 1, 2, 0][a] - [3, 1, 2, 0][b]);
+  for (const [i, p] of poses.entries()) {
+    const order = members.indexOf(i);
+    if (order === -1) {
+      p.visible = !outside;
+      continue;
+    }
+    if (!outside) {
+      const lane: Point[] = [home(i), ...exits[i], exit];
+      const distance = lane
+        .slice(1)
+        .reduce((n, q, k) => n + dist(q, lane[k]), 0);
+      // Shorter routes leave first. Stagger the queue at the doorway, then reverse it on return.
+      const rank = queue.indexOf(i);
+      const phase = t < cut ? t / cut : (1 - t) / (1 - back);
+      const arrival = 1 - 0.145 * (queue.length - rank - 1);
+      const span = Math.min(arrival, distance / 12.7);
+      const delay = arrival - span;
+      const progress = (phase - delay) / span;
+      poses[i] = walk(lane, progress, p, pose(exit, Math.PI / 2));
+      poses[i].visible = progress < 1;
+      if (t >= back) poses[i].yaw += Math.PI * smooth(progress * 9);
+    } else {
+      const point: Point = owner ? [-1.13, 0.53] : seats[order];
+      const lane: Point[] = owner
+        ? [roomEntry, [-2.78, 1.93], point]
+        : order === 0
+          ? [roomEntry, [2.38, 1.93], point]
+          : order === 3
+            ? [roomEntry, [-2.49, 1.93], point]
+            : [roomEntry, [-2.8, 1.93], [-2.8, -1.13], point];
+      const phase =
+        t < timeToLeave
+          ? (t - cut) / (endOfWalk - cut)
+          : (back - t) / (back - timeToLeave);
+      const delay = order * 0.15;
+      const progress = (phase - delay) / (1 - delay);
+      poses[i] = walk(
+        lane,
+        progress,
+        pose(roomEntry, Math.PI / 2),
+        pose(point, owner ? 1.13 : bearing(point, [0, 0.64]), owner ? 0 : 1),
+      );
+      poses[i].visible = progress >= 0;
+      if (t >= timeToLeave)
+        poses[i].yaw += Math.PI * smooth((1 - progress) * 9);
+    }
+  }
+  return frame;
+}

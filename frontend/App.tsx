@@ -36,6 +36,7 @@ import {
   type Entry,
 } from "./model";
 import { Office } from "./Office";
+import { stageAt } from "./stage";
 import "./style.css";
 
 const speeds = [1, 2, 5, 10, 30, 60];
@@ -311,7 +312,13 @@ function App() {
       setTime((t) => {
         const i = indexAt(show, t),
           next = show.scenes[i + 1]?.at;
-        if (skip && next && next - t > 4 && t - show.scenes[i].at > 3)
+        if (
+          skip &&
+          next &&
+          !show.scenes[i].cue &&
+          next - t > 4 &&
+          t - show.scenes[i].at > 3
+        )
           return next;
         return Math.min(end, t + dt);
       });
@@ -370,6 +377,12 @@ function App() {
       </main>
     );
   const actor = show.cast.find((a) => a.id === scene.actor)!;
+  const frame = stageAt(show, idx, time, end, follow);
+  const highlights = show.scenes.filter(
+    (s, i) =>
+      s.cue &&
+      (!i || JSON.stringify(s.cue) !== JSON.stringify(show.scenes[i - 1].cue)),
+  );
   const projects = Array.from(
     new Set(list.map(identity)),
     (key) =>
@@ -473,7 +486,7 @@ function App() {
       </header>
       <main>
         <div className="theater">
-          <div className="stage">
+          <div className="stage" data-room={frame.room}>
             <div className="grid"></div>
             <div className="shadow"></div>
             <div className="mode">
@@ -482,6 +495,37 @@ function App() {
                 {follow ? (connected ? "LIVE" : "切断中") : "REPLAY"}
               </span>
               {show.sample && <small>サンプル</small>}
+              {highlights.length > 0 && (
+                <label className="chapters">
+                  見どころ
+                  <ChevronDown />
+                  <select
+                    aria-label="見どころを再生"
+                    value=""
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      seek(Number(e.target.value));
+                      setPlaying(true);
+                      setZoom(1);
+                      setReset((n) => n + 1);
+                    }}
+                  >
+                    <option value="" disabled>
+                      場面を選んで再生
+                    </option>
+                    {highlights.map((s) => (
+                      <option value={s.at} key={s.at}>
+                        {clock(s.at)}　
+                        {s.cue?.kind === "owner"
+                          ? "オーナーへ報告"
+                          : s.cue?.kind === "meeting"
+                            ? "別室で会議"
+                            : s.fact.kind + " · " + s.fact.text}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
             <div className="tools">
               <button
@@ -507,7 +551,7 @@ function App() {
             <Office
               show={show}
               idx={idx}
-              time={time}
+              frame={frame}
               labels={labels}
               select={actorClick}
               reset={reset}
@@ -549,7 +593,7 @@ function App() {
             >
               <i style={{ background: colors[show.cast.indexOf(actor)] }} />
               {actor.name}
-              <span>{states[scene.state]}</span>
+              <span>{frame.note || states[scene.state]}</span>
               <ChevronRight />
             </button>
           </div>

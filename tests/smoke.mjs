@@ -44,8 +44,35 @@ try {
   await page.keyboard.press("Escape");
   await page.locator(".director>button").click();
   await page.locator(".menu button").last().click();
-  await page.waitForSelector("text=エラーの特等席は入力欄の下でどう？");
+  await page.waitForSelector("text=設計の席へ");
   assert.equal(await page.getByLabel("再生位置").inputValue(), "96");
+  const moveTo = async (time) => {
+    await page.getByLabel("再生位置").evaluate((input, t) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set.call(input, String(t));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, time);
+    await page.waitForTimeout(350);
+  };
+  await moveTo(102);
+  await page.waitForSelector("text=エラーの特等席は入力欄の下でどう？");
+  await page.screenshot({ path: "artifacts/consult.png" });
+  await moveTo(37);
+  await page.screenshot({ path: "artifacts/walk.png" });
+  await moveTo(47);
+  await page.waitForSelector('.stage[data-room="meeting"]');
+  assert.equal(await page.locator(".actor").count(), 3);
+  assert.equal(await page.locator('[data-role="reviewer"]').count(), 0);
+  await page.screenshot({ path: "artifacts/meeting.png" });
+  await moveTo(184);
+  await page.waitForSelector('[data-role="owner"]');
+  assert.equal(await page.locator(".actor").count(), 2);
+  await page.screenshot({ path: "artifacts/owner.png" });
+  await moveTo(17);
+  await page.waitForSelector('.stage[data-room="office"]');
+  await page.screenshot({ path: "artifacts/visit.png" });
   await page.getByLabel("再生速度").selectOption("5");
   await page.getByTitle("最初から").click();
   await page.locator(".play").click();
@@ -54,6 +81,8 @@ try {
   assert.ok(Number(await page.getByLabel("再生位置").inputValue()) > 0);
   await page.locator(".project>button").click();
   await page.locator(".menu button").last().click();
+  await page.waitForSelector("text=設計の席へ");
+  await moveTo(6);
   await page.waitForSelector("text=検索をもっと速くしましょう。");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(650);
@@ -90,8 +119,12 @@ try {
   await page.locator(".director>button").click();
   await page.locator(".menu button").first().click();
   await page.waitForSelector(".mode span:not(.live)");
-  await page.waitForSelector("text=完全一致を優先しましょう。");
+  await page.waitForFunction(
+    () => document.querySelector("input[type=range]").value === "21",
+  );
   assert.equal(await page.getByLabel("再生位置").inputValue(), "21");
+  await moveTo(17);
+  await page.waitForSelector("text=完全一致を優先しましょう。");
   assert.deepEqual(errors, []);
   console.log(
     "WebGL, seeking, evidence, direction, speed, cases, mobile layout OK",

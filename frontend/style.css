@@ -295,6 +295,64 @@ section {
   color: #62738f;
   font-weight: 600;
 }
+.chapters {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  color: #344e71;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 8px;
+  box-shadow: 0 2px 7px #1d3d7812;
+  padding: 6px 10px;
+}
+.chapters select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.chapters svg {
+  width: 14px;
+  height: 14px;
+}
+.chapters:focus-within {
+  outline: 2px solid #819fff;
+}
+.curtain {
+  position: absolute;
+  inset: 0;
+  background: #e7eff9;
+  z-index: 15;
+  pointer-events: none;
+}
+.actor button:disabled {
+  opacity: 1;
+}
+.stage[data-room="meeting"] .shadow,
+.stage[data-room="owner"] .shadow {
+  top: 56%;
+  width: 66%;
+}
+.stage[data-room="meeting"] {
+  background: radial-gradient(ellipse at center, #fff, #e0f1f2);
+}
+.stage[data-room="owner"] {
+  background: radial-gradient(ellipse at center, #fff, #f4e5d8);
+}
+@media (max-width: 355px) {
+  .mode {
+    gap: 4px;
+  }
+  .mode .chapters {
+    padding: 6px;
+  }
+  .mode span {
+    letter-spacing: 0.1px;
+  }
+}
 .tools,
 .zooms {
   right: 19px;
@@ -404,6 +462,26 @@ section {
   bottom: -5px;
   left: calc(50% - 7px);
   transform: rotate(45deg);
+}
+.speech.speaker-right {
+  left: calc(100% + 11px);
+  bottom: 0;
+  max-width: 158px;
+}
+.speech.speaker-right:after {
+  left: -4px;
+  bottom: 10px;
+}
+@media (max-width: 800px) {
+  .speech.speaker-right {
+    bottom: calc(100% + 30px);
+    left: -30px;
+    max-width: 122px;
+  }
+  .speech.speaker-right:after {
+    bottom: -6px;
+    left: 45px;
+  }
 }
 .cut {
   position: absolute;

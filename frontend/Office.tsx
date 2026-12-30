@@ -10,22 +10,35 @@ import {
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
 import * as T from "three";
-import { avatar, buildRoom, desks } from "./world";
+import { avatar, buildRoom, sideRoom } from "./world";
+import { ownerSeat, type Pose, type Frame } from "./stage";
 import { colors, type Show } from "./model";
 
-function Camera({ reset, zoom }: { reset: number; zoom: number }) {
+function Camera({
+  reset,
+  zoom,
+  side,
+}: {
+  reset: number;
+  zoom: number;
+  side: boolean;
+}) {
   const { camera, size } = useThree();
   const controls = useRef<any>(null);
   useLayoutEffect(() => {
-    camera.position.set(8.4, 10.45, 14);
+    camera.position.set(side ? 5.6 : 8.4, side ? 8.9 : 10.45, 14);
     controls.current?.target.set(0, 1.43, 0);
     camera.lookAt(0, 1.43, 0);
     controls.current?.update();
-  }, [reset, camera]);
+  }, [reset, camera, side]);
   useLayoutEffect(() => {
-    camera.zoom = Math.min(size.width / 14.2, size.height / 11.25) * zoom;
+    camera.zoom =
+      Math.min(
+        size.width / (side ? 11.3 : 14.2),
+        size.height / (side ? 9.4 : 11.25),
+      ) * zoom;
     camera.updateProjectionMatrix();
-  }, [camera, size, zoom, reset]);
+  }, [camera, size, zoom, reset, side]);
   return (
     <OrbitControls
       ref={controls}
@@ -39,17 +52,16 @@ function Camera({ reset, zoom }: { reset: number; zoom: number }) {
     />
   );
 }
-function Room() {
-  const room = useMemo(buildRoom, []);
-  return <primitive object={room} />;
-}
-function position(i: number, zone?: string) {
-  const [x, z, r] = desks[i];
-  return zone === "board"
-    ? [-0.57, -2.63, 0.5]
-    : zone === "table"
-      ? [0.73, 1.71, 0.14]
-      : [x, z, r];
+function Room({ room }: { room: Frame["room"] }) {
+  const rooms = useMemo(
+    () => ({
+      office: buildRoom(),
+      meeting: sideRoom(false),
+      owner: sideRoom(true),
+    }),
+    [],
+  );
+  return <primitive object={rooms[room]} />;
 }
 function Actor({
   portal,
@@ -58,7 +70,8 @@ function Actor({
   active,
   show,
   idx,
-  time,
+  frame,
+  pose,
   labels,
   select,
 }: Props & {
@@ -66,50 +79,55 @@ function Actor({
   i: number;
   name: string;
   active: boolean;
+  pose: Pose;
 }) {
-  const { body, head, arms, legs } = useMemo(() => avatar(i), [i]);
-  const scene = show.scenes[idx];
-  const prior = show.scenes[idx - 1];
-
-  const zone = active ? scene.zone : "desk";
-  const [x, z, r] = position(i, zone);
-  const [ox, oz] = position(
-    i,
-    prior?.actor === show.cast[i].id ? prior.zone : "desk",
+  const secretary = show.cast[i]?.id === "secretary";
+  const owner = i === 4;
+  const { body, head, arms, legs, knees, folder } = useMemo(
+    () => avatar(i, secretary),
+    [i, secretary],
   );
-  const moving = ox !== x || oz !== z;
-  const elapsed = time - scene.at;
-  const p = moving ? Math.min(1, elapsed / 1.55) : 1;
-  const t = p * p * (3 - 2 * p);
-  const seated = zone === "desk" && p === 1;
-  const talking = active && scene.state === "talking";
+  const scene = show.scenes[idx];
+  const { seat, walk: stride } = pose;
+  const talking =
+    active &&
+    frame.speaking &&
+    (scene.state === "talking" || frame.room === "owner");
+  const report = secretary && scene.cue?.kind === "owner";
+  const showSpeech = active && frame.speaking;
   useFrame(({ clock }) => {
+    if (!pose.visible) return;
     const u = clock.elapsedTime + i * 1.7;
-    const stride = p < 1 ? Math.sin(p * 18.85) : 0;
     const wave = talking ? Math.sin(u * 5) : 0;
     body.position.y =
-      (seated ? 0.19 : 0) + Math.abs(stride) * 0.072 + 0.009 * Math.sin(u * 2);
+      seat * 0.19 + Math.abs(stride) * 0.072 + 0.009 * Math.sin(u * 2);
+    body.rotation.y = stride * 0.078;
+    folder.visible = report;
     head.rotation.y = 0.145 * Math.sin(u * 0.92) + (talking ? 0.17 : 0);
-    head.rotation.x = 0.037 * Math.cos(u * 2.3) + (seated ? 0.036 : 0.006);
+    head.rotation.x =
+      (owner && frame.speaking ? 0.1 : 0.037) * Math.cos(u * 2.3) +
+      seat * 0.036;
     for (let k = 0; k < 2; k++) {
-      legs[k].rotation.x = seated ? -1.32 : stride * (k ? -0.52 : 0.52);
-      arms[k].rotation.x = seated
-        ? -1.04 + 0.074 * Math.sin(u * 6 + k * 2)
-        : stride * (k ? 0.5 : -0.5);
+      legs[k].rotation.x = -1.32 * seat + stride * (k ? -0.52 : 0.52);
+      knees[k].rotation.x =
+        1.37 * seat + Math.max(0, stride * (k ? 1 : -1)) * 0.56;
+      arms[k].rotation.x =
+        report && k === 0
+          ? -1.04
+          : seat * (-1.04 + 0.074 * Math.sin(u * 6 + k * 2)) +
+            stride * (k ? 0.5 : -0.5);
       arms[k].rotation.z =
-        talking && k === 1 ? 1.98 + wave * 0.3 : (k ? 1 : -1) * 0.15;
+        talking && k === 1 ? 1.18 + wave * 0.3 : (k ? 1 : -1) * 0.15;
     }
   });
+  if (!pose.visible) return null;
   return (
-    <group
-      position={[ox + (x - ox) * t, 0.08, oz + (z - oz) * t]}
-      rotation={[0, r, 0]}
-    >
+    <group position={[pose.x, 0.08, pose.z]} rotation={[0, pose.yaw, 0]}>
       <primitive
         object={body}
         onClick={(e: any) => {
           e.stopPropagation();
-          select(i);
+          if (!owner) select(i);
         }}
       />
       {labels && (
@@ -117,17 +135,30 @@ function Actor({
           portal={portal}
           center
           position={[0, 2.65, 0]}
-          zIndexRange={active ? [14, 13] : [9, 3]}
+          zIndexRange={showSpeech ? [14, 13] : [9, 3]}
           style={{ pointerEvents: "none" }}
         >
           <div
             className={"actor " + (active ? "active" : "")}
-            style={{ "--tone": colors[i] } as React.CSSProperties}
+            data-role={owner ? "owner" : show.cast[i].id}
+            style={
+              { "--tone": owner ? "#354961" : colors[i] } as React.CSSProperties
+            }
           >
-            {active && (
-              <div className={"speech bubble" + i}>{scene.speech}</div>
+            {showSpeech && (
+              <div
+                className={
+                  "speech " +
+                  (scene.cue ? "spoke" : "bubble" + i) +
+                  (frame.room === "meeting" && pose.x > 2
+                    ? " speaker-right"
+                    : "")
+                }
+              >
+                {scene.speech}
+              </div>
             )}
-            <button onClick={() => select(i)}>
+            <button disabled={owner} onClick={() => select(i)}>
               <b />
               {name}
             </button>
@@ -140,7 +171,7 @@ function Actor({
 type Props = {
   show: Show;
   idx: number;
-  time: number;
+  frame: Frame;
   labels: boolean;
   select: (i: number) => void;
   reset: number;
@@ -167,17 +198,24 @@ export const Office = memo(function Office(p: Props) {
   const backup = (
     <div className="simple">
       <strong>2D モード · WebGL 2 が無効です</strong>
-      {p.show.cast.map((a, i) => (
-        <button
-          key={a.id}
-          onClick={() => p.select(i)}
-          style={{ borderColor: colors[i] }}
-        >
-          {a.name}
-          <br />
-          {a.id === scene.actor ? scene.speech : "待機"}
-        </button>
-      ))}
+      {p.show.cast.map(
+        (a, i) =>
+          p.frame.poses[i].visible && (
+            <button
+              key={a.id}
+              onClick={() => p.select(i)}
+              style={{ borderColor: colors[i] }}
+            >
+              {a.name}
+              <br />
+              {a.id === scene.actor
+                ? p.frame.speaking
+                  ? scene.speech
+                  : p.frame.note
+                : "待機"}
+            </button>
+          ),
+      )}
     </div>
   );
   if (!gpu) return backup;
@@ -191,7 +229,11 @@ export const Office = memo(function Office(p: Props) {
         gl={{ alpha: true, antialias: true, toneMapping: T.NoToneMapping }}
         dpr={[1, 1.6]}
       >
-        <Camera reset={p.reset} zoom={p.zoom} />
+        <Camera
+          reset={p.reset}
+          zoom={p.zoom}
+          side={p.frame.room !== "office"}
+        />
         <hemisphereLight args={["#fffefa", "#dae2ff", 1.98]} />
         <directionalLight
           position={[5, 10, 5]}
@@ -210,18 +252,39 @@ export const Office = memo(function Office(p: Props) {
           color="#fff1de"
           intensity={0.55}
         />
-        <Room />
+        <Room room={p.frame.room} />
         {p.show.cast.map((a, i) => (
           <Actor
             portal={portal}
             key={a.id}
             {...p}
             i={i}
+            pose={p.frame.poses[i]}
             name={a.name}
             active={a.id === scene.actor}
           />
         ))}
+        {p.frame.room === "owner" && (
+          <Actor
+            {...p}
+            portal={portal}
+            i={4}
+            name="オーナー"
+            active={false}
+            pose={{
+              x: ownerSeat[0],
+              z: ownerSeat[1],
+              yaw: -0.87,
+              walk: 0,
+              visible: true,
+              seat: 1,
+            }}
+          />
+        )}
       </Canvas>
+      {p.frame.fade > 0 && (
+        <div className="curtain" style={{ opacity: p.frame.fade }} />
+      )}
     </Fallback>
   );
 });

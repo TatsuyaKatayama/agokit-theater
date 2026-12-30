@@ -21,9 +21,25 @@ export function validate(show) {
       throw new Error("Invalid workflow edges or owner");
   });
   const events = new Set();
-  show.scenes.forEach(({ at, actor, step, fact }, i) => {
+  show.scenes.forEach(({ at, actor, step, fact, cue }, i) => {
     if (!cast.has(actor) || !show.steps[step])
       throw new Error("Unknown actor or step");
+    if (
+      cue?.kind === "visit" &&
+      (cue.visitor === cue.target ||
+        !cast.has(cue.visitor) ||
+        !cast.has(cue.target) ||
+        ![cue.visitor, cue.target].includes(actor))
+    )
+      throw new Error("Invalid visit participants");
+    if (
+      cue?.kind === "meeting" &&
+      (!cue.participants.includes(actor) ||
+        cue.participants.some((id) => !cast.has(id)))
+    )
+      throw new Error("Invalid meeting participants");
+    if (cue?.kind === "owner" && actor !== "secretary")
+      throw new Error("Only the secretary delivers to the owner");
     if (i === 0 ? at !== 0 : at <= show.scenes[i - 1].at)
       throw new Error("Invalid timeline order");
     if (events.has(fact.event)) throw new Error("Duplicate source event");

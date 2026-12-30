@@ -1,4 +1,5 @@
 import * as T from "three";
+import { desks, seats, ownerSeat } from "./stage";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -256,13 +257,7 @@ function backWall(g: T.Group) {
       0.03,
     ).rotation.z = -0.28;
 }
-export const desks = [
-  [-3.14, -1.8, 0.38],
-  [0.68, -1.92, 0.32],
-  [-1.95, 1.44, 0.28],
-  [3.47, 1.12, 0.28],
-];
-export const tones = [blue, "#9569df", "#279e8b", "#f29c44"];
+export const tones = [blue, "#9569df", "#279e8b", "#f29c44", "#354961"];
 function desk(g: T.Group, i: number) {
   const [x, z, r] = desks[i],
     a = group(g, x, 0, z, r);
@@ -345,12 +340,13 @@ export function buildRoom() {
   }
   windowWall(g);
   backWall(g);
+  doorway(g, 5.13, 0.31, blue);
   box(g, "#809dc5", -0.035, 0.059, 0.3, 4.71, 0.038, 4.64, 0.018);
   box(g, "#a4bcda", -0.035, 0.08, 0.3, 4.58, 0.012, 4.51);
   for (let j = 0; j < 4; j++) desk(g, j);
   plant(g, 4.49, 0.055, -1.86, 1.17);
   plant(g, -4.43, 0.055, 2.85, 1.2);
-  plant(g, 4.56, 0.055, 3.05, 0.78);
+  plant(g, 4.74, 0.055, 3.29, 0.68);
   const bench = group(g, -4.56, 0, 0.54, Math.PI / 2);
   box(bench, "#4f87ba", 0, 0.43, 0, 2.47, 0.69, 1, 0.13);
   box(bench, "#6ba2ce", 0, 0.57, -0.41, 2.5, 0.99, 0.28, 0.11);
@@ -374,16 +370,212 @@ export function buildRoom() {
   batch(g);
   return g;
 }
-export function avatar(i: number) {
+function doorway(g: T.Group, x: number, z: number, c: string) {
+  const frame = group(g, x, 0, z);
+  for (const side of [-1, 1]) {
+    box(frame, ivory, 0, 1.31, 0.87 * side, 0.19, 2.54, 0.095, 0.025);
+    box(frame, c, 0.107, 1.34, 0.87 * side, 0.034, 2.57, 0.07);
+  }
+  box(frame, c, 0, 2.66, 0, 0.25, 0.18, 1.84, 0.03);
+  box(frame, ivory, 0, 0.075, 0, 0.33, 0.064, 1.8);
+  const sign = group(frame, 0.15, 2.66, 0, Math.PI / 2);
+  box(sign, "#12947f", 0, 0, 0, 0.87, 0.37, 0.08, 0.035);
+  box(sign, ivory, 0, 0, 0.052, 0.46, 0.05, 0.027);
+  for (const s of [-1, 1])
+    box(sign, ivory, 0.152, s * 0.057, 0.053, 0.177, 0.047, 0.027).rotation.z =
+      -s * 0.71;
+}
+function seat(g: T.Group, x: number, z: number, yaw: number, c: string) {
+  const chair = group(g, x, 0, z, yaw);
+  tube(chair, ink, 0, 0.42, 0, 0.065, 0.59);
+  tube(chair, steel, 0, 0.113, 0, 0.37, 0.085);
+  box(chair, c, 0, 0.706, 0, 0.89, 0.185, 0.76, 0.073);
+  box(chair, c, 0, 1.01, -0.37, 0.89, 0.8, 0.165, 0.079);
+}
+export function sideRoom(owner: boolean) {
+  const room = new T.Group();
+  const wall = owner ? "#425876" : "#a4d5cd";
+  box(room, "#9bb4c9", 0, -0.27, 0, 8.9, 0.39, 5.99, 0.14);
+  box(room, ivory, 0, -0.108, 0, 8.94, 0.21, 6.03, 0.085);
+  for (let i = 0; i < 12; i++)
+    box(
+      room,
+      i % 2 ? floor : "#f8d2a0",
+      0,
+      0,
+      i * 0.49 - 2.69,
+      8.78,
+      0.1,
+      0.48,
+      0.01,
+    );
+  box(room, wall, 0, 1.82, -2.86, 8.84, 3.64, 0.19, 0.044);
+  box(room, ivory, 0, 3.64, -2.86, 8.85, 0.07, 0.23);
+  box(room, wall, -4.32, 1.81, -0.96, 0.19, 3.62, 3.8, 0.045);
+  doorway(room, -4.28, 1.92, owner ? ink : "#277b83");
+  const win = group(room, -4.19, 2.05, -0.97, Math.PI / 2);
+  box(win, ivory, 0, 0, 0, 3.32, 2.54, 0.2);
+  box(win, owner ? "#ffc98a" : "#99d7ff", 0, 0, 0.09, 3.14, 2.35, 0.04);
+  oval(win, ivory, -0.59, 0.57, 0.14, 0.34, 0.34, 0.01);
+  for (let n = 0; n < 7; n++) {
+    const h = 0.47 + ((0.25 * n) % 0.84);
+    box(
+      win,
+      owner ? "#d48c72" : "#7daddb",
+      -1.33 + n * 0.44,
+      h / 2 - 1.15,
+      0.14,
+      0.43,
+      h,
+      0.04,
+    );
+  }
+  for (const x of [-0.52, 0.52]) box(win, ivory, x, 0, 0.2, 0.062, 2.37, 0.07);
+  const accent = owner ? "#955632" : "#207a77";
+  box(room, owner ? "#7590ad" : "#62a9a8", 0, 0.062, 0.15, 6.21, 0.035, 4.35);
+  box(room, owner ? "#93abc4" : "#83c4bc", 0, 0.083, 0.15, 6.04, 0.011, 4.16);
+  plant(room, 3.65, 0.055, 2.28, 1);
+  plant(room, -3.48, 0.06, -1.99, 1.22);
+  const shelf = group(room, 3.41, 0, -2.27);
+  box(shelf, oak, 0, 0.58, 0, 1.55, 1.13, 0.69, 0.045);
+  for (const k of [-1, 1])
+    box(shelf, ivory, k * 0.36, 0.59, 0.361, 0.67, 0.96, 0.054, 0.023);
+  plant(shelf, 0.36, 1.16, 0, 0.6);
+  library(shelf, -0.67, 1.16, 0, 5);
+  if (owner) {
+    for (let i = 0; i < 3; i++) {
+      const art = group(room, (i - 1) * 1.14 - 0.42, 2.23, -2.72);
+      box(art, "#f8cc86", 0, 0, 0, 1.04, 1.52, 0.086, 0.025);
+      box(
+        art,
+        ["#e48969", "#eab160", "#69889e"][i],
+        0,
+        0,
+        0.058,
+        0.94,
+        1.42,
+        0.04,
+      );
+      oval(art, ivory, 0.04, 0.16, 0.08, 0.32, 0.32, 0.02);
+      box(art, ink, -0.09, -0.32, 0.106, 0.45, 0.45, 0.02).rotation.z = 0.78;
+    }
+    const desk = group(room, 1.37, 0, 0.27);
+    box(desk, accent, 0, 0.6, 0.49, 2.94, 0.98, 0.23, 0.06);
+    box(desk, oak, 0, 1.08, 0, 3.24, 0.17, 1.43, 0.065);
+    box(desk, ink, 0.37, 1.18, 0.012, 1.39, 0.028, 0.85, 0.01);
+    box(desk, ivory, 0.39, 1.213, 0.01, 0.58, 0.032, 0.61);
+    tube(desk, ivory, 1.23, 1.3, -0.18, 0.119, 0.27);
+    plant(desk, -1.22, 1.16, 0.21, 0.34);
+    seat(room, ownerSeat[0], ownerSeat[1], -0.48, ink);
+    const lamp = group(room, -3.2, 0, 0.32);
+    tube(lamp, ink, 0, 0.134, 0, 0.29, 0.11);
+    tube(lamp, ink, 0, 1.29, 0, 0.04, 2.3);
+    tube(lamp, "#ffdd96", 0, 2.36, 0, 0.34, 0.65, 0.55);
+  } else {
+    const screen = group(room, 0, 2.43, -2.68);
+    box(screen, ink, 0, 0, 0, 3.64, 1.98, 0.14, 0.065);
+    box(screen, "#effaff", 0, 0, 0.09, 3.42, 1.75, 0.037);
+    for (let i = 0; i < 5; i++) {
+      const h = 0.2 + 0.142 * i;
+      box(
+        screen,
+        i === 4 ? accent : "#75b7e7",
+        0.095 + i * 0.32,
+        h * 0.5 - 0.57,
+        0.14,
+        0.213,
+        h,
+        0.035,
+      );
+    }
+    box(screen, ink, -0.78, 0.56, 0.135, 1.31, 0.106, 0.025);
+    for (let i = 0; i < 3; i++)
+      box(
+        screen,
+        steel,
+        -0.94,
+        0.24 - i * 0.22,
+        0.14,
+        1 - i * 0.13,
+        0.061,
+        0.025,
+      );
+    for (const x of [-1.35, 1.35]) tube(room, ink, x, 0.52, 0.44, 0.112, 0.91);
+    box(room, ivory, 0, 0.991, 0.44, 3.4, 0.21, 1.65, 0.101);
+    for (const [x, z] of seats) {
+      seat(room, x, z, Math.atan2(-x, 0.64 - z), accent);
+      const px = x * 0.56;
+      box(
+        room,
+        "#bbd6ec",
+        px,
+        1.111,
+        z < 0 ? -0.04 : 0.53,
+        0.44,
+        0.03,
+        0.43,
+        0.012,
+      );
+      tube(room, accent, px + 0.2, 1.2, z < 0 ? 0.28 : 0.92, 0.087, 0.21);
+    }
+    tube(room, steel, 0, 1.136, 0.53, 0.206, 0.069);
+    tube(room, "#39cdab", 0, 1.177, 0.53, 0.136, 0.017);
+  }
+  batch(room);
+  return room;
+}
+export function avatar(i: number, secretary = false) {
   const body = new T.Group(),
     head = group(body, 0, 1.48, 0.008);
-  const skin = ["#ffcd9c", "#ffdbbd", "#ca885d", "#ffce97"][i],
-    hair = ["#373248", "#6a3825", "#282b39", "#ab5128"][i];
+  const skin = ["#ffcd9c", "#ffdbbd", "#ca885d", "#ffce97", "#ffd5ad"][i],
+    hair = ["#373248", "#6a3825", "#282b39", "#ab5128", "#5e6474"][i];
   const color = tones[i];
   box(body, color, 0, 0.958, 0, 0.706, 0.75, 0.543, 0.207);
   box(body, ivory, 0, 1.206, 0.247, 0.25, 0.14, 0.064, 0.03);
   box(head, skin, 0, 0, 0, 0.965, 0.862, 0.835, 0.315);
   box(head, hair, 0, 0.153, -0.095, 1.034, 0.819, 0.881, 0.298);
+  if (secretary) {
+    box(head, hair, 0, -0.124, -0.25, 1.05, 0.88, 0.67, 0.23);
+    oval(head, hair, -0.35, 0.41, -0.38, 0.29, 0.31, 0.32);
+    oval(head, hair, -0.55, 0.18, -0.38, 0.2, 0.36, 0.23);
+    for (const side of [-1, 1]) {
+      oval(head, hair, side * 0.43, 0.01, 0.156, 0.115, 0.405, 0.18);
+      oval(head, "#ffd393", side * 0.51, -0.169, 0.21, 0.052);
+      oval(
+        head,
+        "#f47a8a",
+        -0.33 + side * 0.104,
+        0.53,
+        -0.145,
+        0.127,
+        0.087,
+        0.087,
+      ).rotation.z = 0.34 * side;
+      box(
+        body,
+        ivory,
+        side * 0.115,
+        1.18,
+        0.263,
+        0.185,
+        0.18,
+        0.056,
+        0.021,
+      ).rotation.z = 0.69;
+      oval(
+        body,
+        "#ff6577",
+        side * 0.096,
+        1.096,
+        0.31,
+        0.119,
+        0.075,
+        0.051,
+      ).rotation.z = 0.28 * side;
+    }
+    oval(body, "#fa9aaa", 0, 1.1, 0.36, 0.052);
+    tube(body, ink, 0, 0.753, 0, 0.311, 0.353, 0.414);
+  }
   for (const side of [-1, 1]) {
     oval(head, skin, side * 0.46, -0.043, 0.032, 0.105, 0.123, 0.103);
     oval(
@@ -409,7 +601,7 @@ export function avatar(i: number) {
       0.022,
       0.009,
     ).rotation.z = -side * 0.1;
-    if (i === 0 || i === 3) {
+    if (i === 0 || i === 3 || i === 4) {
       const glasses = add(
         head,
         new T.TorusGeometry(0.139, 0.018, 6, 24),
@@ -451,6 +643,7 @@ export function avatar(i: number) {
     for (let j = 0; j < 7; j++)
       oval(head, hair, Math.sin(j) * 0.36, 0.437, Math.cos(j) * 0.25, 0.199);
   if (i === 3) oval(head, hair, -0.23, 0.44, 0.155, 0.355, 0.229, 0.22);
+  const knees: T.Group[] = [];
   const arms = [],
     legs = [];
   for (const side of [-1, 1]) {
@@ -458,11 +651,20 @@ export function avatar(i: number) {
     oval(arm, color, 0, -0.192, 0, 0.132, 0.274, 0.132);
     oval(arm, skin, 0, -0.45, 0.054, 0.119, 0.126, 0.127);
     const leg = group(body, side * 0.194, 0.696, 0);
-    box(leg, ink, 0, -0.251, 0, 0.269, 0.569, 0.282, 0.103);
-    box(leg, ivory, 0, -0.56, 0.069, 0.28, 0.239, 0.439, 0.083);
+    const shin = group(leg, 0, -0.294, 0);
+    knees.push(shin);
+    box(leg, ink, 0, -0.17, 0, 0.269, 0.41, 0.282, 0.103);
+    box(shin, ink, 0, -0.102, 0, 0.268, 0.37, 0.281, 0.102);
+    box(shin, ivory, 0, -0.266, 0.069, 0.28, 0.239, 0.439, 0.083);
     legs.push(leg);
     arms.push(arm);
   }
   batch(head);
-  return { body, head, arms, legs };
+  const folder = group(body, -0.23, 0.952, 0.397, 0.16);
+  box(folder, ink, 0, 0, 0, 0.49, 0.56, 0.077, 0.026);
+  box(folder, ivory, 0, 0, 0.046, 0.42, 0.485, 0.02);
+  for (let j = 0; j < 3; j++)
+    box(folder, blue, 0, 0.14 - j * 0.085, 0.06, 0.32, 0.035, 0.01);
+  folder.visible = false;
+  return { body, head, arms, legs, knees, folder };
 }

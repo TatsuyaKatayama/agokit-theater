@@ -173,6 +173,24 @@
             "maxLength": 64,
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
           },
+          "cue": {
+            "oneOf": [
+              {
+                "type":"object","additionalProperties":false,
+                "required":["kind","visitor","target"],
+                "properties":{"kind":{"const":"visit"},"visitor":{"type":"string"},"target":{"type":"string"}}
+              },
+              {
+                "type":"object","additionalProperties":false,
+                "required":["kind","participants"],
+                "properties":{"kind":{"const":"meeting"},"participants":{"type":"array","minItems":2,"maxItems":4,"uniqueItems":true,"items":{"type":"string"}}}
+              },
+              {
+                "type":"object","additionalProperties":false,
+                "required":["kind"],"properties":{"kind":{"const":"owner"}}
+              }
+            ]
+          },
           "speech": {
             "type": "string",
             "minLength": 1,

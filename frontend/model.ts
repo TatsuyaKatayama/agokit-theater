@@ -1,5 +1,10 @@
 export type Actor = { id: string; name: string };
+export type Cue =
+  | { kind: "visit"; visitor: string; target: string }
+  | { kind: "meeting"; participants: string[] }
+  | { kind: "owner" };
 export type Scene = {
+  cue?: Cue;
   at: number;
   step: number;
   actor: string;
@@ -54,5 +59,11 @@ export const indexAt = (show: Show, t: number) =>
     0,
     show.scenes.findLastIndex((s) => s.at <= t),
   );
-export const duration = (show: Show) => show.scenes.at(-1)!.at + 8;
+export const duration = (show: Show) => {
+  const last = show.scenes.at(-1)!;
+  return (
+    last.at +
+    (last.cue?.kind === "meeting" ? 24 : last.cue?.kind === "owner" ? 14 : 8)
+  );
+};
 export const identity = (s: Entry) => [s.org, s.project, s.job].join("/");

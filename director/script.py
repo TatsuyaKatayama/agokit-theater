@@ -18,12 +18,26 @@ def check(brief, draft):
         event = scene["event"]
         if type(event) is not int or event not in events or event <= previous:
             raise ValueError("Use each selected event once, in record order")
-        if set(scene) - {"event", "actor", "state", "zone", "speech", "cut"}:
+        if set(scene) - {"event", "actor", "state", "zone", "speech", "cut", "cue"}:
             raise ValueError("Unexpected field")
         if scene["actor"] not in actors or scene["state"] not in ("idle","working","talking","waiting"):
             raise ValueError("Invalid actor or state")
         if scene["zone"] not in ("desk","board","table"):
             raise ValueError("Invalid zone")
+        if "cue" in scene:
+            cue = scene["cue"]
+            if cue.get("kind") == "visit" and set(cue) == {"kind","visitor","target"}:
+                group = [cue["visitor"], cue["target"]]
+            elif cue.get("kind") == "meeting" and set(cue) == {"kind","participants"}:
+                group = cue["participants"]
+            elif cue == {"kind":"owner"} and scene["actor"] == "secretary":
+                group = None
+            else:
+                raise ValueError("Invalid cue")
+            if cue["kind"] != "owner" and (not isinstance(group, list) or len(group)<2
+                    or len(set(group)) != len(group) or scene["actor"] not in group
+                    or not set(group) <= actors):
+                raise ValueError("Invalid participants")
         for name, limit in (("speech",88),("cut",32)):
             if name == "cut" and name not in scene:
                 continue
