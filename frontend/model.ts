@@ -13,6 +13,7 @@ export type Cue =
   | { kind: "meeting"; participants: string[] }
   | { kind: "owner" };
 export type Scene = {
+  gapSeconds?: number;
   cue?: Cue;
   at: number;
   step: number;
@@ -33,6 +34,9 @@ export type Scene = {
     source?: number;
     agent?: string;
     actor?: string;
+    workflow?: string;
+    operation?: string;
+    stage?: string;
     branch?: "pass" | "revise";
     time?: string;
     status?: string;

@@ -88,6 +88,16 @@ test("only trusted input supplies facts, times and owner", () => {
   a.draft.scenes[0].event = 9;
   assert.throws(() => compose(a));
 });
+test("waiting time is compressed across revisions while evidence keeps wall time", () => {
+  const prior = compose(batch()),
+    b = batch(2);
+  b.records[0].time = "2026-01-01T00:05:01Z";
+  const latest = compose(b, prior);
+  assert.equal(latest.scenes[1].gapSeconds, 300);
+  assert.equal(latest.scenes[1].at, 18);
+  assert.equal(latest.scenes[1].fact.time, b.records[0].time);
+  assert.deepEqual(latest.scenes[0], prior.scenes[0]);
+});
 test("publication preserves director and immutable revisions", async (t) => {
   const path = await setup(t);
   const first = await publish(path, batch());

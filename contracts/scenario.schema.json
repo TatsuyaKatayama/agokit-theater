@@ -218,6 +218,7 @@
               }
             ]
           },
+          "gapSeconds": {"type":"integer","minimum":60},
           "speech": {
             "type": "string",
             "minLength": 1,
@@ -295,6 +296,9 @@
               },
               "actor": {"type":"string","minLength":1,"maxLength":64},
               "jobLink": {"const":"run"},
+              "workflow": {"type":"string","maxLength":128},
+              "operation": {"type":"string","maxLength":128},
+              "stage": {"type":"string","maxLength":128},
               "branch": {"enum":["pass","revise"]},
               "agent": {
                 "type": "string",
