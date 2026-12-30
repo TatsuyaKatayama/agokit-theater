@@ -33,9 +33,6 @@ export function compose({ meta, records, draft }, previous) {
     throw Error("No scenes");
   const scenes = [...(previous?.scenes ?? [])];
   const facts = new Map(records.map((row) => [row.event, row]));
-  const start = Date.parse(
-    scenes[0]?.fact.time ?? facts.get(draft.scenes[0].event)?.time,
-  );
   for (const { event, actor, state, zone, speech, cut, cue } of draft.scenes) {
     const source = facts.get(event);
     const last = scenes.at(-1);
@@ -44,10 +41,21 @@ export function compose({ meta, records, draft }, previous) {
     const { step, ...fact } = source;
     if (!Number.isFinite(Date.parse(fact.time)))
       throw Error("Missing timestamp");
-    const at = Math.max(
-      (last?.at ?? -1) + 1,
-      Math.round((Date.parse(fact.time) - start) / 1000),
-    );
+    const elapsed = last
+      ? Math.round((Date.parse(fact.time) - Date.parse(last.fact.time)) / 1000)
+      : 0;
+    const gapSeconds = elapsed >= 60 ? elapsed : 0;
+    const floor =
+      last?.cue?.kind === "meeting" || last?.cue?.kind === "retrospective"
+        ? 24
+        : last?.cue?.kind === "owner"
+          ? 14
+          : last?.cue
+            ? 9
+            : 1;
+    const at = last
+      ? last.at + Math.max(floor, Math.min(15, elapsed)) + (gapSeconds ? 3 : 0)
+      : 0;
     scenes.push({
       actor,
       state,
@@ -55,6 +63,7 @@ export function compose({ meta, records, draft }, previous) {
       speech,
       ...(cut === undefined ? {} : { cut }),
       ...(cue === undefined ? {} : { cue }),
+      ...(gapSeconds ? { gapSeconds } : {}),
       step,
       fact,
       at,

@@ -43,6 +43,9 @@ def records_for(config, rows, cursor):
             record["jobLink"] = "run"
         if row.get("actor"):
             record["actor"] = row["actor"]
+        for key in ("workflow","operation","stage"):
+            if row.get(key):
+                record[key] = row[key]
         if kind == "finish" and row.get("workflow") == "review" and row.get("branch") in ("pass", "revise"):
             record["branch"] = row["branch"]
         result.append(record)
@@ -50,11 +53,18 @@ def records_for(config, rows, cursor):
 
 
 def collect(config, cursor):
-    command = [config["cli"], "--json", "session", "history", "--project", config["project"],
-               "--after", str(cursor), "--limit", "40"]
-    raw = subprocess.run(command, cwd=config["source"], check=True,
-                         capture_output=True, timeout=45, env={**os.environ, "PYTHONUTF8":"1"})
-    return records_for(config, json.loads(raw.stdout), cursor)
+    records = []
+    while cursor < config.get("until", 2**53-1):
+        command = [config["cli"], "--json", "session", "history", "--project", config["project"],
+                   "--after", str(cursor), "--limit", "40"]
+        raw = subprocess.run(command, cwd=config["source"], check=True,
+                             capture_output=True, timeout=45, env={**os.environ, "PYTHONUTF8":"1"})
+        rows = [r for r in json.loads(raw.stdout) if r["id"] <= config.get("until",2**53-1)]
+        page,cursor = records_for(config, rows, cursor)
+        records.extend(page)
+        if len(rows)<40 or len(records)>=config.get("batchSize",40):
+            break
+    return records,cursor
 
 
 def publish(config, workspace, records, draft, previous):
