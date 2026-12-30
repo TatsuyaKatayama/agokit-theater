@@ -40,7 +40,7 @@ import {
   type Scene,
 } from "./model";
 import { Office } from "./Office";
-import { cueKey, stageAt } from "./stage";
+import { cueKey, stageAt, gapTitle } from "./stage";
 import "./style.css";
 
 const speeds = [1, 2, 5, 10, 30, 60];
@@ -467,8 +467,20 @@ function App() {
     );
   const actor = show.cast.find((a) => a.id === scene.actor)!;
   const frame = stageAt(show, idx, time, end, follow);
+  const nextScene = show.scenes[idx + 1];
+  const finish = (nextScene?.at ?? end) - (nextScene?.gapSeconds ? 3 : 0);
+  const beat = follow
+    ? 0.59
+    : Math.min(1, Math.max(0, (time - scene.at) / (finish - scene.at)));
+  const intertitle =
+    !follow && nextScene?.gapSeconds && time >= finish
+      ? gapTitle(nextScene.gapSeconds)
+      : "";
+  const effect = scene.direction?.screen;
   const highlights = show.scenes.filter(
-    (s, i) => s.cue && (!i || cueKey(s) !== cueKey(show.scenes[i - 1])),
+    (s, i) =>
+      s.direction ||
+      (s.cue && (!i || cueKey(s) !== cueKey(show.scenes[i - 1]))),
   );
   const versions = library.versions.get(identity(show)) ?? [];
   const activeSeries = library.latest.get(series(show));
@@ -613,6 +625,7 @@ function App() {
               </button>
             </div>
             <Office
+              beat={beat}
               show={show}
               idx={idx}
               frame={frame}
@@ -621,6 +634,34 @@ function App() {
               reset={reset}
               zoom={zoom}
             />
+            {effect && (
+              <div
+                className={"screen-fx " + effect}
+                style={{ opacity: Math.min(1, beat * 14, (1 - beat) * 9) }}
+              >
+                {effect === "confetti" &&
+                  Array.from({ length: 48 }, (_, i) => (
+                    <i
+                      key={i}
+                      style={{
+                        left: ((i * 31) % 100) + "%",
+                        top: ((beat * 150 + i * 23) % 108) - 6 + "%",
+                        background: colors[i % 4],
+                        transform: "rotate(" + (i * 11 + beat * 360) + "deg)",
+                      }}
+                    />
+                  ))}
+              </div>
+            )}
+            {intertitle && (
+              <div className="intertitle">
+                <span>時間経過</span>
+                {intertitle}
+                <button onClick={() => jump(idx + 1)}>
+                  次の場面へ <ChevronsRight />
+                </button>
+              </div>
+            )}
             {scene.cue?.kind === "retrospective" &&
               frame.room === "retrospective" && (
                 <div className="notes">

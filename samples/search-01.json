@@ -138,6 +138,29 @@
       },
       "cue": {
         "kind": "review"
+      },
+      "direction": {
+        "reactions": [
+          {
+            "actor": "engineer",
+            "motion": "despair",
+            "emotion": "sad",
+            "effect": "cloud"
+          },
+          {
+            "actor": "architect",
+            "emotion": "angry",
+            "effect": "volcano"
+          },
+          {
+            "actor": "secretary",
+            "effect": "sweat"
+          },
+          {
+            "actor": "reviewer",
+            "effect": "glint"
+          }
+        ]
       }
     },
     {
@@ -160,7 +183,8 @@
         "run": "review-5",
         "agent": "secretary",
         "content": "available"
-      }
+      },
+      "gapSeconds": 300
     }
   ]
 }

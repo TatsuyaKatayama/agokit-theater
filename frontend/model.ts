@@ -1,4 +1,41 @@
 export type Actor = { id: string; name: string };
+export type Reaction = {
+  actor: string;
+  motion?:
+    | "jump"
+    | "cheer"
+    | "bow"
+    | "nod"
+    | "despair"
+    | "clap"
+    | "point"
+    | "think"
+    | "fold";
+  emotion?: "happy" | "angry" | "sad" | "surprise" | "confused" | "nervous";
+  effect?:
+    | "bulb"
+    | "petals"
+    | "cloud"
+    | "volcano"
+    | "lightning"
+    | "flame"
+    | "sparkle"
+    | "sweat"
+    | "spiral"
+    | "question"
+    | "ghost"
+    | "glint";
+  at?: number;
+  span?: number;
+  power?: number;
+};
+export type Direction = {
+  camera?: "wide" | "close" | "pair" | "follow";
+  focus?: string;
+  pace?: "normal" | "rush" | "sneak" | "trudge" | "slow";
+  screen?: "lines" | "fade" | "confetti";
+  reactions?: Reaction[];
+};
 export type Cue =
   | { kind: "visit"; visitor: string; target: string; sourceEvent?: number }
   | { kind: "review" }
@@ -13,6 +50,7 @@ export type Cue =
   | { kind: "meeting"; participants: string[] }
   | { kind: "owner" };
 export type Scene = {
+  direction?: Direction;
   gapSeconds?: number;
   cue?: Cue;
   at: number;
@@ -133,6 +171,7 @@ export function advance(
   const position = Math.min(end, t + seconds * speed);
   if (
     skip &&
+    !show.scenes[i + 1]?.gapSeconds &&
     next !== undefined &&
     !current.cue &&
     next - current.at > 7 &&

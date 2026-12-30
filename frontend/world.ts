@@ -595,6 +595,7 @@ export function avatar(i: number, secretary = false) {
     oval(body, "#fa9aaa", 0, 1.1, 0.36, 0.052);
     tube(body, ink, 0, 0.753, 0, 0.311, 0.353, 0.414);
   }
+  const brows = [];
   for (const side of [-1, 1]) {
     oval(head, skin, side * 0.46, -0.043, 0.032, 0.105, 0.123, 0.103);
     oval(
@@ -609,17 +610,9 @@ export function avatar(i: number, secretary = false) {
     );
     oval(head, "#211e32", side * 0.192, -0.024, 0.414, 0.043, 0.078, 0.026);
     oval(head, "#fff", side * 0.192 - 0.01, -0.004, 0.439, 0.012);
-    box(
-      head,
-      hair,
-      side * 0.193,
-      0.106,
-      0.42,
-      0.124,
-      0.03,
-      0.022,
-      0.009,
-    ).rotation.z = -side * 0.1;
+    brows.push(
+      box(head, hair, side * 0.193, 0.106, 0.42, 0.124, 0.03, 0.022, 0.009),
+    );
     if (i === 0 || i === 3 || i === 4) {
       const glasses = add(
         head,
@@ -685,5 +678,5 @@ export function avatar(i: number, secretary = false) {
   for (let j = 0; j < 3; j++)
     box(folder, blue, 0, 0.14 - j * 0.085, 0.06, 0.32, 0.035, 0.01);
   folder.visible = false;
-  return { body, head, arms, legs, knees, folder };
+  return { body, head, arms, legs, knees, folder, smile, brows };
 }

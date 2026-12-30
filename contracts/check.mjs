@@ -21,41 +21,50 @@ export function validate(show) {
       throw new Error("Invalid workflow edges or owner");
   });
   const events = new Map();
-  show.scenes.forEach(({ at, actor, step, fact, cue }, i) => {
-    if (!cast.has(actor) || !show.steps[step])
-      throw new Error("Unknown actor or step");
-    if (
-      cue?.kind === "visit" &&
-      (cue.visitor === cue.target ||
-        !cast.has(cue.visitor) ||
-        !cast.has(cue.target) ||
-        ![cue.visitor, cue.target].includes(actor))
-    )
-      throw new Error("Invalid visit participants");
-    if (
-      (cue?.kind === "meeting" || cue?.kind === "retrospective") &&
-      (!cue.participants.includes(actor) ||
-        cue.participants.some((id) => !cast.has(id)))
-    )
-      throw new Error("Invalid meeting participants");
-    if (cue?.kind === "distribute") {
-      const ids = cue.assignments.map((a) => a.actor);
+  show.scenes.forEach(
+    ({ at, actor, step, fact, cue, direction, gapSeconds }, i) => {
       if (
-        new Set(ids).size !== ids.length ||
-        ids.some((id) => !cast.has(id) || id === actor)
+        (direction?.focus !== undefined && !cast.has(direction.focus)) ||
+        direction?.reactions?.some((r) => !cast.has(r.actor))
       )
-        throw new Error("Invalid assignments");
-    }
-    if (cue?.sourceEvent !== undefined) {
-      const giver = events.get(cue.sourceEvent);
-      if (!giver || giver !== cue.visitor) throw new Error("Invalid handoff");
-    }
-    if (cue?.kind === "owner" && actor !== "secretary")
-      throw new Error("Only the secretary delivers to the owner");
-    if (i === 0 ? at !== 0 : at <= show.scenes[i - 1].at)
-      throw new Error("Invalid timeline order");
-    if (events.has(fact.event)) throw new Error("Duplicate source event");
-    events.set(fact.event, cast.has(fact.agent) ? fact.agent : actor);
-  });
+        throw Error("Unknown direction target");
+      if (gapSeconds !== undefined && (!i || at - show.scenes[i - 1].at <= 3))
+        throw Error("Invalid intertitle");
+      if (!cast.has(actor) || !show.steps[step])
+        throw new Error("Unknown actor or step");
+      if (
+        cue?.kind === "visit" &&
+        (cue.visitor === cue.target ||
+          !cast.has(cue.visitor) ||
+          !cast.has(cue.target) ||
+          ![cue.visitor, cue.target].includes(actor))
+      )
+        throw new Error("Invalid visit participants");
+      if (
+        (cue?.kind === "meeting" || cue?.kind === "retrospective") &&
+        (!cue.participants.includes(actor) ||
+          cue.participants.some((id) => !cast.has(id)))
+      )
+        throw new Error("Invalid meeting participants");
+      if (cue?.kind === "distribute") {
+        const ids = cue.assignments.map((a) => a.actor);
+        if (
+          new Set(ids).size !== ids.length ||
+          ids.some((id) => !cast.has(id) || id === actor)
+        )
+          throw new Error("Invalid assignments");
+      }
+      if (cue?.sourceEvent !== undefined) {
+        const giver = events.get(cue.sourceEvent);
+        if (!giver || giver !== cue.visitor) throw new Error("Invalid handoff");
+      }
+      if (cue?.kind === "owner" && actor !== "secretary")
+        throw new Error("Only the secretary delivers to the owner");
+      if (i === 0 ? at !== 0 : at <= show.scenes[i - 1].at)
+        throw new Error("Invalid timeline order");
+      if (events.has(fact.event)) throw new Error("Duplicate source event");
+      events.set(fact.event, cast.has(fact.agent) ? fact.agent : actor);
+    },
+  );
   return show;
 }
