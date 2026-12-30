@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "search-01",
+  "org": "demo",
+  "project": "search",
+  "title": "検索機能の改善",
+  "job": 97,
+  "director": "studio",
+  "by": "スタンダード",
+  "revision": 1,
+  "live": false,
+  "sample": true,
+  "summary": "検索候補の優先順位を検討し、試験結果を監査します。",
+  "cast": [
+    {
+      "id": "secretary",
+      "name": "秘書"
+    },
+    {
+      "id": "architect",
+      "name": "設計"
+    },
+    {
+      "id": "engineer",
+      "name": "実装"
+    },
+    {
+      "id": "reviewer",
+      "name": "監査"
+    }
+  ],
+  "steps": [
+    {
+      "title": "調査",
+      "actor": "secretary",
+      "parents": []
+    },
+    {
+      "title": "仕様決定",
+      "actor": "architect",
+      "parents": [
+        0
+      ]
+    },
+    {
+      "title": "実装",
+      "actor": "engineer",
+      "parents": [
+        1
+      ]
+    },
+    {
+      "title": "監査",
+      "actor": "reviewer",
+      "parents": [
+        2
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "at": 0,
+      "step": 0,
+      "actor": "secretary",
+      "state": "talking",
+      "zone": "desk",
+      "speech": "検索をもっと速くしましょう。",
+      "fact": {
+        "event": 100,
+        "text": "検索仕様の調査を依頼",
+        "kind": "指示",
+        "job": 98,
+        "parent": 97,
+        "run": "review-1",
+        "agent": "secretary",
+        "content": "available"
+      }
+    },
+    {
+      "at": 13,
+      "step": 1,
+      "actor": "architect",
+      "state": "working",
+      "zone": "board",
+      "speech": "完全一致を優先しましょう。",
+      "fact": {
+        "event": 101,
+        "text": "検索候補の仕様を整理",
+        "kind": "設計",
+        "job": 99,
+        "parent": 97,
+        "run": "review-2",
+        "agent": "architect",
+        "content": "available"
+      }
+    },
+    {
+      "at": 25,
+      "step": 2,
+      "actor": "engineer",
+      "state": "working",
+      "zone": "desk",
+      "speech": "同じ名前も試してみます。",
+      "fact": {
+        "event": 102,
+        "text": "検索の並び順を変更",
+        "kind": "作業",
+        "job": 100,
+        "parent": 97,
+        "run": "review-3",
+        "agent": "engineer",
+        "content": "available"
+      }
+    },
+    {
+      "at": 46,
+      "step": 3,
+      "actor": "reviewer",
+      "state": "talking",
+      "zone": "table",
+      "speech": "試験の記録を確認しました。",
+      "cut": "監査完了",
+      "fact": {
+        "event": 103,
+        "text": "順位の検証を完了",
+        "kind": "監査",
+        "job": 101,
+        "parent": 97,
+        "run": "review-4",
+        "agent": "reviewer",
+        "content": "available"
+      }
+    }
+  ]
+}

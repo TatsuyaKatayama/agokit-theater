@@ -1,0 +1,307 @@
+{
+  "schema": 1,
+  "id": "checkout-01",
+  "org": "demo",
+  "project": "checkout",
+  "title": "決済画面のリニューアル",
+  "job": 128,
+  "director": "studio",
+  "by": "スタンダード",
+  "revision": 1,
+  "live": false,
+  "sample": true,
+  "summary": "決済画面の入力を簡略化する案件。設計と実装を経て、独立監査でエラー表示を確認し、承認を待っています。",
+  "cast": [
+    {
+      "id": "secretary",
+      "name": "秘書"
+    },
+    {
+      "id": "architect",
+      "name": "設計"
+    },
+    {
+      "id": "engineer",
+      "name": "実装"
+    },
+    {
+      "id": "reviewer",
+      "name": "監査"
+    }
+  ],
+  "steps": [
+    {
+      "title": "要件整理",
+      "actor": "secretary",
+      "parents": []
+    },
+    {
+      "title": "画面設計",
+      "actor": "architect",
+      "parents": [
+        0
+      ]
+    },
+    {
+      "title": "実装・試験",
+      "actor": "engineer",
+      "parents": [
+        1
+      ]
+    },
+    {
+      "title": "独立監査",
+      "actor": "reviewer",
+      "parents": [
+        2
+      ]
+    },
+    {
+      "title": "承認",
+      "actor": "secretary",
+      "parents": [
+        3
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "at": 0,
+      "step": 0,
+      "actor": "secretary",
+      "state": "talking",
+      "zone": "desk",
+      "speech": "入力の手間を減らす方法を考えましょう。",
+      "cut": "案件スタート",
+      "fact": {
+        "event": 100,
+        "text": "案件を受け付けました",
+        "kind": "指示",
+        "job": 129,
+        "parent": 128,
+        "run": "review-1",
+        "agent": "secretary",
+        "content": "available"
+      }
+    },
+    {
+      "at": 10,
+      "step": 0,
+      "actor": "secretary",
+      "state": "talking",
+      "zone": "table",
+      "speech": "目標は、入力を3項目にすることです。",
+      "fact": {
+        "event": 101,
+        "text": "設計担当に要件を共有",
+        "kind": "指示",
+        "job": 129,
+        "parent": 128,
+        "run": "review-1",
+        "agent": "secretary",
+        "content": "available"
+      }
+    },
+    {
+      "at": 23,
+      "step": 1,
+      "actor": "architect",
+      "state": "working",
+      "zone": "desk",
+      "speech": "住所は保存済みの情報を使えそうです。",
+      "fact": {
+        "event": 102,
+        "text": "決済フォームの構成を検討",
+        "kind": "相談",
+        "job": 130,
+        "parent": 128,
+        "run": "review-2",
+        "agent": "architect",
+        "content": "available"
+      }
+    },
+    {
+      "at": 35,
+      "step": 1,
+      "actor": "architect",
+      "state": "talking",
+      "zone": "board",
+      "speech": "確認画面は一つにまとめましょう。",
+      "fact": {
+        "event": 103,
+        "text": "画面遷移図を共有",
+        "kind": "会議",
+        "job": 130,
+        "parent": 128,
+        "run": "review-2",
+        "agent": "architect",
+        "content": "available"
+      }
+    },
+    {
+      "at": 52,
+      "step": 1,
+      "actor": "architect",
+      "state": "idle",
+      "zone": "desk",
+      "speech": "仕様とエラー一覧をまとめました。",
+      "fact": {
+        "event": 104,
+        "text": "画面設計の初稿を提出",
+        "kind": "報告",
+        "job": 130,
+        "parent": 128,
+        "run": "review-2",
+        "agent": "architect",
+        "content": "available"
+      }
+    },
+    {
+      "at": 65,
+      "step": 2,
+      "actor": "secretary",
+      "state": "talking",
+      "zone": "desk",
+      "speech": "この設計で実装をお願いします。",
+      "cut": "実装へ",
+      "fact": {
+        "event": 105,
+        "text": "実装担当に作業を依頼",
+        "kind": "指示",
+        "job": 131,
+        "parent": 128,
+        "run": "review-3",
+        "agent": "secretary",
+        "content": "available"
+      }
+    },
+    {
+      "at": 79,
+      "step": 2,
+      "actor": "engineer",
+      "state": "working",
+      "zone": "desk",
+      "speech": "入力フォームを組み立てています。",
+      "fact": {
+        "event": 106,
+        "text": "フォームの実装を開始",
+        "kind": "作業",
+        "job": 131,
+        "parent": 128,
+        "run": "review-3",
+        "agent": "engineer",
+        "content": "available"
+      }
+    },
+    {
+      "at": 96,
+      "step": 2,
+      "actor": "engineer",
+      "state": "talking",
+      "zone": "table",
+      "speech": "エラーは入力欄の下でどうでしょう？",
+      "fact": {
+        "event": 107,
+        "text": "入力エラーの表示位置を相談",
+        "kind": "相談",
+        "job": 131,
+        "parent": 128,
+        "run": "review-3",
+        "agent": "engineer",
+        "content": "available"
+      }
+    },
+    {
+      "at": 109,
+      "step": 2,
+      "actor": "architect",
+      "state": "talking",
+      "zone": "table",
+      "speech": "はい。入力内容は残してくださいね。",
+      "fact": {
+        "event": 108,
+        "text": "エラーの表示位置を決定",
+        "kind": "回答",
+        "job": 131,
+        "parent": 128,
+        "run": "review-3",
+        "agent": "architect",
+        "content": "available"
+      }
+    },
+    {
+      "at": 128,
+      "step": 2,
+      "actor": "engineer",
+      "state": "working",
+      "zone": "desk",
+      "speech": "空欄と桁数の境界をテスト中です。",
+      "fact": {
+        "event": 109,
+        "text": "入力チェックの試験を実施",
+        "kind": "試験",
+        "job": 131,
+        "parent": 128,
+        "run": "review-3",
+        "agent": "engineer",
+        "content": "available"
+      }
+    },
+    {
+      "at": 145,
+      "step": 3,
+      "actor": "reviewer",
+      "state": "working",
+      "zone": "desk",
+      "speech": "設計と試験結果を照合します。",
+      "cut": "独立監査",
+      "fact": {
+        "event": 110,
+        "text": "独立監査を開始",
+        "kind": "監査",
+        "job": 132,
+        "parent": 128,
+        "run": "review-4",
+        "agent": "reviewer",
+        "content": "available"
+      }
+    },
+    {
+      "at": 162,
+      "step": 3,
+      "actor": "reviewer",
+      "state": "talking",
+      "zone": "desk",
+      "speech": "想定した表示を確認できました。",
+      "fact": {
+        "event": 111,
+        "text": "エラー表示の監査が完了",
+        "kind": "監査",
+        "job": 132,
+        "parent": 128,
+        "run": "review-4",
+        "agent": "reviewer",
+        "content": "available"
+      }
+    },
+    {
+      "at": 172,
+      "step": 4,
+      "actor": "secretary",
+      "state": "waiting",
+      "zone": "desk",
+      "speech": "確認が完了しました。ご承認をお願いします。",
+      "cut": "承認待ち",
+      "fact": {
+        "event": 112,
+        "text": "オーナーに承認を依頼",
+        "kind": "承認待ち",
+        "job": 133,
+        "parent": 128,
+        "run": "review-5",
+        "agent": "secretary",
+        "content": "available"
+      }
+    }
+  ]
+}
