@@ -14,10 +14,16 @@
       "102": 1
     },
     "director": "studio",
+    "purpose": "仕様を整理し独立監査へ渡す",
+    "routes": {
+      "1": {"inputStep": 0, "artifact": "設計書"}
+    },
+    "characters": {"architect": "簡潔な設計者", "reviewer": "慎重な監査担当"},
     "by": "スタンダード",
     "title": "仕様確認",
     "live": true,
     "cast": [
+      {"id":"secretary","name":"秘書"},
       {
         "id": "architect",
         "name": "設計"

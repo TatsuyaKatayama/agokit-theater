@@ -33,7 +33,16 @@ export function compose({ meta, records, draft }, previous) {
     throw Error("No scenes");
   const scenes = [...(previous?.scenes ?? [])];
   const facts = new Map(records.map((row) => [row.event, row]));
-  for (const { event, actor, state, zone, speech, cut, cue } of draft.scenes) {
+  for (const {
+    event,
+    actor,
+    state,
+    zone,
+    speech,
+    cut,
+    cue,
+    direction,
+  } of draft.scenes) {
     const source = facts.get(event);
     const last = scenes.at(-1);
     if (!source || event <= (last?.fact.event ?? 0))
@@ -63,6 +72,7 @@ export function compose({ meta, records, draft }, previous) {
       speech,
       ...(cut === undefined ? {} : { cut }),
       ...(cue === undefined ? {} : { cue }),
+      ...(direction === undefined ? {} : { direction }),
       ...(gapSeconds ? { gapSeconds } : {}),
       step,
       fact,
