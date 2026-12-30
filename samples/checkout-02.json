@@ -147,6 +147,18 @@
         "kind": "visit",
         "visitor": "architect",
         "target": "engineer"
+      },
+      "direction": {
+        "camera": "pair",
+        "pace": "rush",
+        "reactions": [
+          {
+            "actor": "engineer",
+            "motion": "nod",
+            "effect": "bulb",
+            "at": 0.28
+          }
+        ]
       }
     },
     {
@@ -174,7 +186,24 @@
           "secretary"
         ]
       },
-      "cut": "設計会議"
+      "cut": "設計会議",
+      "direction": {
+        "reactions": [
+          {
+            "actor": "architect",
+            "motion": "point",
+            "effect": "bulb",
+            "at": 0.46,
+            "span": 0.3
+          },
+          {
+            "actor": "secretary",
+            "motion": "nod",
+            "at": 0.45,
+            "span": 0.32
+          }
+        ]
+      }
     },
     {
       "at": 56,
@@ -192,6 +221,17 @@
         "run": "review-2",
         "agent": "architect",
         "content": "available"
+      },
+      "direction": {
+        "camera": "close",
+        "reactions": [
+          {
+            "actor": "architect",
+            "motion": "bow",
+            "effect": "sparkle",
+            "emotion": "happy"
+          }
+        ]
       }
     },
     {
@@ -259,6 +299,19 @@
         "kind": "visit",
         "visitor": "engineer",
         "target": "architect"
+      },
+      "direction": {
+        "camera": "follow",
+        "pace": "sneak",
+        "reactions": [
+          {
+            "actor": "engineer",
+            "emotion": "confused",
+            "motion": "think",
+            "effect": "question",
+            "at": 0.32
+          }
+        ]
       }
     },
     {
@@ -351,6 +404,19 @@
         "run": "checkout-3",
         "agent": "engineer",
         "content": "available"
+      },
+      "direction": {
+        "reactions": [
+          {
+            "actor": "engineer",
+            "emotion": "nervous",
+            "effect": "sweat"
+          },
+          {
+            "actor": "architect",
+            "effect": "spiral"
+          }
+        ]
       }
     },
     {
@@ -377,6 +443,17 @@
         "visitor": "engineer",
         "target": "reviewer",
         "sourceEvent": 111
+      },
+      "direction": {
+        "camera": "pair",
+        "reactions": [
+          {
+            "actor": "engineer",
+            "emotion": "nervous",
+            "effect": "sweat",
+            "at": 0.12
+          }
+        ]
       }
     },
     {
@@ -401,6 +478,14 @@
         "visitor": "engineer",
         "target": "reviewer",
         "sourceEvent": 111
+      },
+      "direction": {
+        "reactions": [
+          {
+            "actor": "reviewer",
+            "effect": "glint"
+          }
+        ]
       }
     },
     {
@@ -423,6 +508,26 @@
       },
       "cue": {
         "kind": "review"
+      },
+      "direction": {
+        "camera": "close",
+        "focus": "engineer",
+        "screen": "lines",
+        "reactions": [
+          {
+            "actor": "engineer",
+            "motion": "jump",
+            "effect": "petals",
+            "emotion": "happy",
+            "at": 0.14,
+            "span": 0.65
+          },
+          {
+            "actor": "architect",
+            "motion": "clap",
+            "effect": "sparkle"
+          }
+        ]
       }
     },
     {

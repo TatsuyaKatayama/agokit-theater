@@ -86,6 +86,12 @@ try {
   await moveTo(171);
   await page.waitForSelector(".verdict.pass");
   await page.screenshot({ path: "artifacts/review.png" });
+  await moveTo(172.6);
+  await page.waitForSelector('[data-effect="petals"][data-motion="jump"]');
+  await page.screenshot({ path: "artifacts/celebrate.png" });
+  await moveTo(29);
+  await page.waitForSelector('[data-effect="bulb"]');
+  await page.screenshot({ path: "artifacts/bulb.png" });
   await moveTo(194);
   await page.waitForSelector('.stage[data-room="retrospective"] .notes');
   assert.equal(await page.locator(".actor").count(), 4);
@@ -131,6 +137,15 @@ try {
   await page.waitForSelector("text=設計の席へ");
   await moveTo(6);
   await page.waitForSelector("text=検索をもっと速くしましょう。");
+  await moveTo(50);
+  await page.waitForSelector('[data-effect="cloud"]');
+  await page.waitForSelector('[data-effect="volcano"]');
+  await page.screenshot({ path: "artifacts/weather.png" });
+  await moveTo(56);
+  await page.waitForSelector(".intertitle:has-text('約5分後')");
+  await page.locator(".intertitle button").click();
+  assert.equal(await page.getByLabel("再生位置").inputValue(), "58");
+  await moveTo(6);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(650);
   await page.screenshot({ path: "artifacts/mobile.png" });

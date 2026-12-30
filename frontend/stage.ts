@@ -1,4 +1,4 @@
-import type { Show, Scene } from "./model";
+import type { Show, Scene, Reaction } from "./model";
 
 type Point = [number, number];
 export type Room = "office" | "meeting" | "retrospective" | "owner";
@@ -17,6 +17,7 @@ export type Pose = {
   visible: boolean;
   folder?: boolean;
   task?: string;
+  listening?: boolean;
 };
 export type Frame = {
   room: Room;
@@ -117,7 +118,10 @@ function walk(
 export function cueKey(s: Scene) {
   const cue = s.cue;
   if (!cue) return "";
-  if (cue.kind === "meeting") return "meeting/" + cue.participants.join("/");
+  if (cue.kind === "meeting" || cue.kind === "retrospective")
+    return (
+      cue.kind + "/" + (s.fact.run ?? "") + "/" + cue.participants.join("/")
+    );
   if (cue.kind === "visit")
     return (
       "visit/" + cue.visitor + "/" + cue.target + "/" + (cue.sourceEvent ?? "")
@@ -146,20 +150,29 @@ export function stageAt(
     last = idx;
   if (cue) {
     const key = cueKey(scene);
-    while (first > 0 && cueKey(show.scenes[first - 1]) === key) first--;
+    while (
+      first > 0 &&
+      !show.scenes[first].gapSeconds &&
+      cueKey(show.scenes[first - 1]) === key
+    )
+      first--;
     while (
       last + 1 < show.scenes.length &&
+      !show.scenes[last + 1].gapSeconds &&
       cueKey(show.scenes[last + 1]) === key
     )
       last++;
   }
   const start = show.scenes[first].at;
-  const duration = (show.scenes[last + 1]?.at ?? end) - start;
+  const duration =
+    (show.scenes[last + 1]?.at ?? end) -
+    start -
+    (show.scenes[last + 1]?.gapSeconds ? 3 : 0);
   // LIVE holds on the performance, not on the first frame of the walk.
   const elapsed = follow
     ? duration * (cue?.kind === "owner" ? 0.83 : 0.59)
     : time - start;
-  const t = clamp(elapsed / duration);
+  let t = clamp(elapsed / duration);
   const name = (id: string) => show.cast[index(id)].name;
   if (cue?.kind === "distribute") {
     const sender = poses[index(scene.actor)];
@@ -202,8 +215,17 @@ export function stageAt(
             scene.zone === "board" ? [-0.57, -2.63] : [0.73, 1.68],
           ];
     const point = route.at(-1)!;
+    const pace = scene.direction?.pace ?? "normal";
+    const seconds = {
+      normal: 3.2,
+      rush: 1.75,
+      sneak: 4.1,
+      trudge: 4.6,
+      slow: 5.3,
+    }[pace];
     const progress =
-      Math.min(elapsed, duration - elapsed) / Math.min(3.2, duration * 0.29);
+      Math.min(elapsed, duration - elapsed) /
+      Math.min(seconds, duration * 0.34);
     const finish = pose(point, j >= 0 ? bearing(point, home(j)) : 0.48);
     poses[i] = walk(route, progress, poses[i], finish);
     if (t > 0.5 && progress < 1)
@@ -215,6 +237,8 @@ export function stageAt(
         0.77 * smooth((progress - 0.6) / 0.39),
       );
     frame.speaking = progress >= 1;
+    if (j >= 0 && frame.speaking)
+      poses[scene.actor === show.cast[i].id ? j : i].listening = true;
     if (cue?.sourceEvent) poses[t < 0.5 ? i : j].folder = true;
     if (!frame.speaking)
       frame.note =
@@ -223,6 +247,17 @@ export function stageAt(
     return frame;
   }
   const owner = cue.kind === "owner";
+  if (!owner && last > first && !follow) {
+    // Use the first and last turns for the walk, leaving every speaker seated for their turn.
+    const enter = Math.min(9, (show.scenes[first + 1].at - start) * 0.6);
+    const leave = Math.min(6, (start + duration - show.scenes[last].at) * 0.45);
+    t =
+      elapsed < enter
+        ? 0.48 * clamp(elapsed / enter)
+        : elapsed > duration - leave
+          ? 1 - 0.28 * clamp((duration - elapsed) / leave)
+          : 0.48 + (0.24 * (elapsed - enter)) / (duration - enter - leave);
+  }
   const members = owner ? [index(scene.actor)] : cue.participants.map(index);
   const cut = owner ? 0.42 : 0.26;
   const back = owner ? 2 : 0.855;
@@ -294,5 +329,40 @@ export function stageAt(
         poses[i].yaw += Math.PI * smooth((1 - progress) * 9);
     }
   }
+  if (frame.speaking && !owner) {
+    const speaker = poses[index(scene.actor)];
+    for (const i of members) {
+      const p = poses[i];
+      if (p === speaker) continue;
+      p.listening = true;
+      p.yaw = blend(p.yaw, bearing([p.x, p.z], [speaker.x, speaker.z]), 0.56);
+    }
+  }
   return frame;
+}
+export function reactionAt(
+  reactions: Reaction[] | undefined,
+  id: string,
+  beat: number,
+) {
+  const item = reactions?.find(
+    (r) =>
+      r.actor === id &&
+      beat >= (r.at ?? 0) &&
+      beat < (r.at ?? 0) + (r.span ?? 1),
+  );
+  if (!item) return;
+  return {
+    ...item,
+    t: (beat - (item.at ?? 0)) / (item.span ?? 1 - (item.at ?? 0)),
+  };
+}
+export function gapTitle(seconds: number) {
+  const [unit, label] =
+    seconds >= 86400
+      ? [86400, "日"]
+      : seconds >= 3600
+        ? [3600, "時間"]
+        : [60, "分"];
+  return "約" + Math.round(seconds / unit) + label + "後";
 }

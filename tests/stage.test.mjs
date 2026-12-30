@@ -1,12 +1,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stageAt, desks } from "../frontend/stage.ts";
+import { stageAt, desks, gapTitle, reactionAt } from "../frontend/stage.ts";
 import { duration, indexAt } from "../frontend/model.ts";
 import show from "../samples/checkout-01.json" with { type: "json" };
 import { validate } from "../contracts/check.mjs";
 const at = (t, follow = false) =>
   stageAt(show, indexAt(show, t), t, duration(show), follow);
 const location = (p) => [p.x, p.z];
+test("each meeting speaker has time in the same room; effects use the replay clock", () => {
+  const m = show.scenes.find((s) => s.cue?.kind === "meeting");
+  const run = {
+    ...show,
+    scenes: ["architect", "engineer", "secretary", "architect"].map(
+      (actor, i) => ({ ...m, actor, at: i * 14 }),
+    ),
+  };
+  for (let i = 0; i < 4; i++) {
+    const f = stageAt(run, i, i * 14 + (i === 0 ? 9 : 6), 56);
+    assert.equal(f.room, "meeting");
+    assert.ok(f.speaking);
+    assert.equal(f.poses.filter((p) => p.listening).length, 2);
+  }
+  assert.equal(gapTitle(300), "約5分後");
+  assert.equal(gapTitle(172800), "約2日後");
+  const r = [{ actor: "architect", effect: "bulb", at: 0.25, span: 0.5 }];
+  assert.equal(reactionAt(r, "architect", 0.5).t, 0.5);
+  assert.equal(reactionAt(r, "architect", 0.9), undefined);
+  assert.equal(reactionAt(r, "engineer", 0.5), undefined);
+});
 const near = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.9;
 
 test("the visitor arrives before speaking; both face each other", () => {

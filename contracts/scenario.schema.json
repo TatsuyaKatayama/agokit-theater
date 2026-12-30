@@ -219,6 +219,27 @@
             ]
           },
           "gapSeconds": {"type":"integer","minimum":60},
+          "direction": {
+            "type":"object","additionalProperties":false,
+            "properties":{
+              "camera":{"enum":["wide","close","pair","follow"]},
+              "focus":{"type":"string"},
+              "pace":{"enum":["normal","rush","sneak","trudge","slow"]},
+              "screen":{"enum":["lines","fade","confetti"]},
+              "reactions":{"type":"array","maxItems":8,"items":{
+                "type":"object","additionalProperties":false,"required":["actor"],
+                "properties":{
+                  "actor":{"type":"string"},
+                  "motion":{"enum":["jump","cheer","bow","nod","despair","clap","point","think","fold"]},
+                  "emotion":{"enum":["happy","angry","sad","surprise","confused","nervous"]},
+                  "effect":{"enum":["bulb","petals","cloud","volcano","lightning","flame","sparkle","sweat","spiral","question","ghost","glint"]},
+                  "at":{"type":"number","minimum":0,"exclusiveMaximum":1},
+                  "span":{"type":"number","exclusiveMinimum":0,"maximum":1},
+                  "power":{"type":"number","minimum":0.3,"maximum":1.5}
+                }
+              }}
+            }
+          },
           "speech": {
             "type": "string",
             "minLength": 1,

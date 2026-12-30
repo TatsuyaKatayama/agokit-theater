@@ -11,26 +11,38 @@ import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
 import * as T from "three";
 import { avatar, buildRoom, sideRoom } from "./world";
-import { ownerSeat, type Pose, type Frame } from "./stage";
+import { ownerSeat, reactionAt, type Pose, type Frame } from "./stage";
+import { Effects } from "./Effects";
 import { colors, type Show } from "./model";
 
 function Camera({
   reset,
   zoom,
   side,
+  x,
+  z,
+  amount,
 }: {
   reset: number;
   zoom: number;
   side: boolean;
+  x: number;
+  z: number;
+  amount: number;
 }) {
   const { camera, size } = useThree();
   const controls = useRef<any>(null);
   useLayoutEffect(() => {
-    camera.position.set(side ? 5.6 : 8.4, side ? 8.9 : 10.45, 14);
-    controls.current?.target.set(0, 1.43, 0);
-    camera.lookAt(0, 1.43, 0);
+    const y = 1.43 + amount * 0.39;
+    camera.position.set(
+      x + (side ? 5.6 : 8.4),
+      (side ? 8.9 : 10.45) - amount * 2,
+      14 + z,
+    );
+    controls.current?.target.set(x, y, z);
+    camera.lookAt(x, y, z);
     controls.current?.update();
-  }, [reset, camera, side]);
+  }, [reset, camera, side, x, z, amount]);
   useLayoutEffect(() => {
     camera.zoom =
       Math.min(
@@ -74,6 +86,7 @@ function Actor({
   frame,
   pose,
   labels,
+  beat,
   select,
 }: Props & {
   portal: React.RefObject<HTMLDivElement>;
@@ -84,12 +97,25 @@ function Actor({
 }) {
   const secretary = show.cast[i]?.id === "secretary";
   const owner = i === 4;
-  const { body, head, arms, legs, knees, folder } = useMemo(
+  const { body, head, arms, legs, knees, folder, smile, brows } = useMemo(
     () => avatar(i, secretary),
     [i, secretary],
   );
   const scene = show.scenes[idx];
-  const { seat, walk: stride } = pose;
+  const reaction = reactionAt(
+    scene.direction?.reactions,
+    show.cast[i]?.id,
+    beat,
+  );
+  const { emotion, motion, t = 0, power = 1 } = reaction ?? {};
+  const jump = motion === "jump" ? Math.max(0, 1 - ((t - 0.5) / 0.36) ** 2) : 0;
+  const lift =
+    motion === "jump" || motion === "cheer"
+      ? Math.min(1, t * 8, (1 - t) * 8)
+      : 0;
+  const seat = pose.seat * (1 - lift),
+    stride = pose.walk;
+  const nod = pose.listening || motion === "nod";
   const talking =
     active &&
     frame.speaking &&
@@ -101,14 +127,53 @@ function Actor({
     if (!pose.visible) return;
     const u = clock.elapsedTime + i * 1.7;
     const wave = talking ? Math.sin(u * 5) : 0;
+    const emphasis = Math.sin(Math.PI * t) * power;
+    smile.rotation.z =
+      emotion === "sad" || emotion === "angry" || emotion === "nervous"
+        ? 0.58
+        : -2.56;
+    smile.scale.setScalar(
+      emotion === "happy" ? 1.38 : emotion === "surprise" ? 0.6 : 1,
+    );
+    brows.forEach((b, k) => {
+      b.position.y =
+        0.106 +
+        (emotion === "surprise" || (emotion === "confused" && k === 1)
+          ? 0.078
+          : 0);
+      b.rotation.z =
+        (k ? 1 : -1) *
+        (emotion === "angry"
+          ? 0.42
+          : emotion === "sad" || emotion === "nervous"
+            ? -0.42
+            : -0.1);
+    });
     body.position.y =
-      seat * 0.19 + Math.abs(stride) * 0.072 + 0.009 * Math.sin(u * 2);
+      seat * 0.19 +
+      Math.abs(stride) * 0.072 +
+      0.009 * Math.sin(u * 2) +
+      jump * 0.85 * power;
+    body.rotation.x =
+      (motion === "bow" ? 0.42 * emphasis : 0) +
+      (scene.direction?.pace === "rush" ? Math.abs(stride) * 0.18 : 0);
     body.rotation.y = stride * 0.078;
     folder.visible = report;
-    head.rotation.y = 0.145 * Math.sin(u * 0.92) + (talking ? 0.17 : 0);
+    head.rotation.y =
+      0.145 * Math.sin(u * 0.92) +
+      (talking ? 0.17 : 0) +
+      (emotion === "nervous" ? 0.12 * Math.sin(t * 52) : 0);
+    head.rotation.z =
+      emotion === "confused" ? 0.26 : motion === "think" ? -0.16 : 0;
     head.rotation.x =
       (owner && frame.speaking ? 0.1 : 0.037) * Math.cos(u * 2.3) +
       seat * 0.036 +
+      (motion === "despair"
+        ? 0.52 * emphasis
+        : nod
+          ? 0.17 * (1 - Math.cos(beat * 26))
+          : 0) +
+      (scene.direction?.pace === "trudge" ? 0.3 : 0) +
       (reviewing ? 0.19 + 0.065 * Math.sin(u * 4) : 0);
     for (let k = 0; k < 2; k++) {
       legs[k].rotation.x = -1.32 * seat + stride * (k ? -0.52 : 0.52);
@@ -121,11 +186,29 @@ function Actor({
             stride * (k ? 0.5 : -0.5);
       arms[k].rotation.z =
         talking && k === 1 ? 1.18 + wave * 0.3 : (k ? 1 : -1) * 0.15;
+      const side = k ? 1 : -1;
+      if (lift) {
+        arms[k].rotation.x *= 1 - lift;
+        arms[k].rotation.z =
+          side * lift * (motion === "cheer" && !k ? 0.52 : 2.58);
+        knees[k].rotation.x += jump * 0.7;
+      } else if (motion === "despair" || (motion === "think" && k === 1)) {
+        arms[k].rotation.x = -2.52;
+        arms[k].rotation.z = -side * 0.36;
+      } else if (motion === "clap" || motion === "fold") {
+        arms[k].rotation.x = -1.42;
+        arms[k].rotation.z =
+          -side * (motion === "clap" ? 0.47 + 0.28 * Math.cos(t * 45) : 0.95);
+      } else if (motion === "point" && k === 1) {
+        arms[k].rotation.x = -1.57;
+        arms[k].rotation.z = 0.44;
+      }
     }
   });
   if (!pose.visible) return null;
   return (
     <group position={[pose.x, 0.08, pose.z]} rotation={[0, pose.yaw, 0]}>
+      {reaction?.effect && <Effects fx={reaction.effect} t={t} power={power} />}
       <primitive
         object={body}
         onClick={(e: any) => {
@@ -137,13 +220,15 @@ function Actor({
         <Html
           portal={portal}
           center
-          position={[0, 2.65, 0]}
+          position={[0, 2.65 + jump * 0.85 * power, 0]}
           zIndexRange={showSpeech ? [14, 13] : [9, 3]}
           style={{ pointerEvents: "none" }}
         >
           <div
             className={"actor " + (active ? "active" : "")}
             data-role={owner ? "owner" : show.cast[i].id}
+            data-effect={reaction?.effect}
+            data-motion={motion}
             style={
               { "--tone": owner ? "#354961" : colors[i] } as React.CSSProperties
             }
@@ -225,6 +310,7 @@ function Dispatch({ show, idx, frame }: Props) {
   );
 }
 type Props = {
+  beat: number;
   show: Show;
   idx: number;
   frame: Frame;
@@ -251,6 +337,30 @@ export const Office = memo(function Office(p: Props) {
     () => !!document.createElement("canvas").getContext("webgl2"),
   );
   const scene = p.show.scenes[p.idx];
+  const mode = scene.direction?.camera;
+  const focus =
+    p.frame.poses[
+      p.show.cast.findIndex(
+        (a) => a.id === (scene.direction?.focus ?? scene.actor),
+      )
+    ];
+  const pair =
+    mode === "pair" && scene.cue?.kind === "visit" ? scene.cue : undefined;
+  const targets = pair
+    ? p.frame.poses.filter((_, i) =>
+        [pair.visitor, pair.target].includes(p.show.cast[i].id),
+      )
+    : [focus];
+  // Hold the speaking character in view before cutting to someone else's reaction.
+  const delay =
+    scene.direction?.focus && scene.direction.focus !== scene.actor ? 0.23 : 0;
+  const ramp = Math.max(0, Math.min(1, (p.beat - delay) * 6, (1 - p.beat) * 6));
+  const amount =
+    mode && mode !== "wide" && targets.every((q) => q?.visible)
+      ? ramp * ramp * (3 - 2 * ramp)
+      : 0;
+  const center = (key: "x" | "z") =>
+    (amount * targets.reduce((v, q) => v + q[key], 0)) / targets.length;
   const backup = (
     <div className="simple">
       <strong>2D モード · WebGL 2 が無効です</strong>
@@ -287,7 +397,15 @@ export const Office = memo(function Office(p: Props) {
       >
         <Camera
           reset={p.reset}
-          zoom={p.zoom}
+          zoom={
+            p.zoom *
+            (1 +
+              amount *
+                (mode === "close" ? 1.03 : mode === "pair" ? 0.56 : 0.35))
+          }
+          x={center("x")}
+          z={center("z")}
+          amount={amount}
           side={p.frame.room !== "office"}
         />
         <hemisphereLight args={["#fffefa", "#dae2ff", 1.98]} />

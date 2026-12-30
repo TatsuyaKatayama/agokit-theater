@@ -613,6 +613,51 @@ section {
     left: 45px;
   }
 }
+.intertitle,
+.screen-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.intertitle {
+  background: radial-gradient(ellipse at center, #203759, #101d34);
+  color: white;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  font-weight: 700;
+  font-size: clamp(25px, 3vw, 44px);
+  letter-spacing: 0.08em;
+}
+.intertitle span {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: #b6cfff;
+}
+.intertitle button {
+  pointer-events: auto;
+  color: #d6e6ff;
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 1px solid #dbeaff42;
+}
+.screen-fx {
+  z-index: 9;
+}
+.screen-fx.lines {
+  background: repeating-conic-gradient(#fff9 0 0.6deg, transparent 0.8deg 4deg);
+  mask-image: radial-gradient(ellipse, transparent 44%, black);
+}
+.screen-fx.fade {
+  background: radial-gradient(ellipse, transparent 35%, #0d2036bf);
+}
+.screen-fx i {
+  position: absolute;
+  width: 6px;
+  height: 13px;
+}
 .cut {
   position: absolute;
   left: 50%;
