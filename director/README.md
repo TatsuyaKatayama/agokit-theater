@@ -20,7 +20,10 @@
 
 - Theater直下で `python -B -m director.render 設定ファイル 演出キー 出力先` を実行すると、指定範囲をモデル抜きで処理し出力先の library に保存する。演出版とは異なる director ID または別の出力先を使う。
 - routes は工程番号に対する設定。inputStep は依存先の1工程を指定し、そこに完了応答があるときだけ担当者から手渡す。artifact は資料名。分担の assignments、会議の participants・chair、振り返りの notes は確認できた値のみを設定する。未確認の参加者や分岐は補わない。
-- 初回のみ目的、配役、人物設定、工程を渡す。workflowFile は対象組織の workflows 直下の Python ファイル名。callLines に工程番号から ctx 呼び出し行への対応を明示すると、その箇所を最大200文字で渡す。ファイルのコードは実行しない。
+- 初回のみ目的、配役、人物設定の希望、工程を渡す。workflowFile は対象組織の workflows 直下の Python ファイル名。callLines に工程番号から ctx 呼び出し行への対応を明示すると、その箇所を最大200文字で渡す。ファイルのコードは実行しない。
+- 新規の演出版では、Director が初回の提出時に全配役の設定書を作る。任意の設定項目 characters は配役IDごとの希望で、初回入力の characterHints に入る。Director はそれを踏まえ characters に性格 (personality)、口調 (voice)、仕草 (gesture)、セリフ例 (example) を各64文字以内で書く。台本の cast[].profile に保存する。演出上の人格は実際のエージェント定義に影響しない。
+- 同じ演出版の更新時は設定書を再提出しない。管理側で前版から継承する。Director は必要なときだけ `python3 script.py --characters 配役ID` で参照できる。別の設定で演出する場合は演出キーと director ID を分ける。設定書のない過去の台本と標準台本も引き続き再生できる。
+- [演出カタログ](../catalog/README.md)は初回と変更時に brief.json に含める。通常の継続時は同じセッションの情報を使い、必要時にだけ参照する。
 - 台本を更新する場合は同じキーで別の依頼を直列に実行する。前回の内部セッションIDを source に指定し追加アクションだけ渡す。必要時は script.py の --history と --script で前版末尾8場面のメタデータやセリフを選択参照できる。--actions で現在の雛形、--catalog で演出候補、--check で差分の構造を確認する。
 - Directorが変更できるのは speech、cut、direction、全体の summary。管理側で元の雛形に差分を適用し、公開前にスキーマと配役を検査する。継続不能・未提出・検査失敗時は pending を残して停止する。
 

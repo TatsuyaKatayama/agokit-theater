@@ -52,12 +52,33 @@ test("alternate scripts use identical facts", async () => {
   const [a, b, c] = [...(await catalog("samples")).values()];
   assert.equal(a.job, b.job);
   assert.notEqual(a.director, b.director);
+  assert.notDeepEqual(a.cast[0].profile, b.cast[0].profile);
+  assert.equal(c.cast[0].profile, undefined);
   assert.deepEqual(
     a.scenes.map((s) => s.fact),
     b.scenes.map((s) => s.fact),
   );
   assert.notEqual(a.scenes[0].speech, b.scenes[0].speech);
   assert.notEqual(a.project, c.project);
+});
+test("a Director owns one immutable sheet per cast role, scoped to the production", () => {
+  const first = batch();
+  const lead = {
+    personality: "慎重",
+    voice: "短く",
+    gesture: "頷く",
+    example: "確認します。",
+  };
+  first.draft.characters = { lead };
+  const a = compose(first);
+  assert.deepEqual(a.cast[0].profile, lead);
+  assert.deepEqual(compose(batch(2), a).cast, a.cast);
+  assert.equal(compose(batch(1, "comedy")).cast[0].profile, undefined);
+  assert.throws(() => compose(first, a), /fixed/);
+  first.draft.characters = { other: lead };
+  assert.throws(() => compose(first), /match cast/);
+  first.draft.characters = { lead: { ...lead, voice: " " } };
+  assert.throws(() => compose(first), /Invalid scenario/);
 });
 test("reject unknown actor, duplicate evidence, broken DAG or leaked body", () => {
   const show = compose(batch());

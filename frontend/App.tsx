@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronsRight,
   Clapperboard,
+  Download,
   FileSearch,
   FolderOpen,
   GitFork,
@@ -209,6 +210,59 @@ function Workflow({
         </div>
       </div>
     </section>
+  );
+}
+function CharacterSheets({ show }: { show: Show }) {
+  const [selected, setSelected] = useState(0);
+  const current = show.cast[selected];
+  const profile = current.profile;
+  if (!profile) return null;
+  const characters = Object.fromEntries(
+    show.cast.map((a) => [a.id, a.profile]),
+  );
+  const doc = JSON.stringify({ characters }, null, 2);
+  return (
+    <div className="characters">
+      <div className="sheet-heading">
+        <h3>キャラクター設定書</h3>
+        <a
+          href={
+            "data:application/json;charset=utf-8," + encodeURIComponent(doc)
+          }
+          download={show.id + "-characters.json"}
+          aria-label="全員の設定書を保存"
+        >
+          <Download size={14} /> JSON
+        </a>
+      </div>
+      <div className="cast-picker" role="group" aria-label="アバターを選択">
+        {show.cast.map((a, i) => (
+          <button
+            type="button"
+            key={a.id}
+            aria-pressed={i === selected}
+            onClick={() => setSelected(i)}
+            style={{ "--role-color": colors[i] } as React.CSSProperties}
+          >
+            <i />
+            {a.name}
+          </button>
+        ))}
+      </div>
+      <div className="sheet-body" aria-live="polite">
+        <dl>
+          <dt>性格</dt>
+          <dd>{profile.personality}</dd>
+          <dt>口調</dt>
+          <dd>{profile.voice}</dd>
+          <dt>仕草</dt>
+          <dd>{profile.gesture}</dd>
+        </dl>
+        <blockquote style={{ borderLeftColor: colors[selected] }}>
+          <small>セリフ例</small>「{profile.example}」
+        </blockquote>
+      </div>
+    </div>
   );
 }
 function ProjectMenu({
@@ -932,6 +986,7 @@ function App() {
                 <small>
                   吹き出しは脚色です。記録上の事実は各イベントの詳細で確認できます。
                 </small>
+                <CharacterSheets key={show.id} show={show} />
               </>
             )}
           </section>

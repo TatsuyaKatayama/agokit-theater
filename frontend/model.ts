@@ -1,4 +1,10 @@
-export type Actor = { id: string; name: string };
+export type CharacterProfile = {
+  personality: string;
+  voice: string;
+  gesture: string;
+  example: string;
+};
+export type Actor = { id: string; name: string; profile?: CharacterProfile };
 export type Reaction = {
   actor: string;
   motion?:
