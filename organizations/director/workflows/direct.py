@@ -130,13 +130,24 @@ def publish(config, workspace, records, draft, previous):
         str(workspace / "library"),
     ]
     out = subprocess.run(
-        cmd,
-        input=json.dumps(payload).encode(),
-        capture_output=True,
-        timeout=45,
-        check=True,
+        cmd, input=json.dumps(payload, allow_nan=False).encode(),
+        capture_output=True, timeout=45,
     )
+    if out.returncode:
+        try:
+            detail = json.loads(out.stderr)
+            if not isinstance(detail, dict) or "reason" not in detail:
+                raise ValueError
+        except ValueError:
+            detail = {"reason": "publish.mjs", "exit": out.returncode}
+        raise PublicationError(detail)
     return out.stdout.decode().strip()
+
+
+class PublicationError(ValueError):
+    def __init__(self, detail):
+        self.detail = detail
+        super().__init__(json.dumps(detail, ensure_ascii=False))
 
 
 def excerpt(config, fact):
@@ -182,23 +193,62 @@ def excerpt(config, fact):
         return " ".join(rows[0]["body"][:440].split())[:220]
 
 
-def direction_catalog(theater):
+def direction_catalog(theater, cast=()):
+    """Project the editable part of the publication contract for the portable writer."""
     schema = theater / "contracts/scenario.schema.json"
-    props = json.loads(schema.read_bytes())["properties"]["scenes"]["items"][
-        "properties"
-    ]["direction"]["properties"]
-    catalog = {}
-    for key, spec in {**props, **props["reactions"]["items"]["properties"]}.items():
-        if "$ref" not in spec:
-            continue
-        file = (schema.parent / spec["$ref"]).resolve()
-        if file.parent != (theater / "catalog").resolve() or file.name != key + ".json":
-            raise ValueError("カタログ参照先が不正")
-        options = json.loads(file.read_bytes())["oneOf"]
-        choices = {item["const"]: item["title"] for item in options}
-        if not choices or len(choices) != len(options):
-            raise ValueError("演出カタログの空欄または重複")
-        catalog[key] = choices
+    props = json.loads(schema.read_bytes())["properties"]
+    scene = props["scenes"]["items"]["properties"]
+    rules = {
+        "summary": props["summary"],
+        "profile": props["cast"]["items"]["properties"]["profile"],
+        **{key: scene[key] for key in ("speech", "cut", "direction")},
+    }
+    limits = {}
+    catalog = {"limits": limits}
+    supported = {
+        "object": {"properties", "required", "additionalProperties"},
+        "array": {"items", "maxItems"},
+        "string": {"minLength", "maxLength", "pattern"},
+        "number": {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"},
+    }
+
+    def visit(path, spec):
+        if set(spec) == {"$ref"}:
+            key = path.rsplit(".", 1)[-1]
+            file = (schema.parent / spec["$ref"]).resolve()
+            if file.parent != (theater / "catalog").resolve() or file.name != key + ".json":
+                raise ValueError("カタログ参照先が不正")
+            source = json.loads(file.read_bytes())
+            options = source["oneOf"]
+            choices = {item["const"]: item["title"] for item in options}
+            if (set(source) != {"oneOf"} or not choices or len(choices) != len(options)
+                    or any(set(item) != {"const", "title"} for item in options)
+                    or any(not isinstance(x, str) or not x.strip()
+                           for pair in choices.items() for x in pair)):
+                raise ValueError("演出カタログの形式・空欄・重複を確認してください")
+            catalog[key] = choices
+            return
+        kind = spec.get("type")
+        if (kind not in supported or set(spec) - {"type"} - supported[kind]
+                or spec.get("pattern") not in (None, r"\S")):
+            raise ValueError(f"未対応の提出制約 {path}")
+        if kind == "object":
+            if (spec.get("additionalProperties") is not False
+                    or set(spec.get("required", [])) - spec["properties"].keys()):
+                raise ValueError(f"未対応のオブジェクト定義 {path}")
+            for key, child in spec["properties"].items():
+                visit(path + "." + key, child)
+        elif kind == "array":
+            limits[path] = {"maxItems": spec["maxItems"]}
+            visit(path + "[]", spec["items"])
+        elif len(spec) > 1:
+            limits[path] = {k: v for k, v in spec.items() if k != "type"}
+
+    for key, rule in rules.items():
+        visit(key, rule)
+    # Keep executable rules and the current cast local, including on incremental calls.
+    catalog["_rules"] = rules
+    catalog["_cast"] = [member["id"] for member in cast]
     digest = hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest()
     return catalog, digest
 
@@ -307,9 +357,10 @@ async def run(ctx, task):
         (folder / "context.json").write_text(
             json.dumps(context, ensure_ascii=False), encoding="utf8"
         )
-        catalog, catalog_id = direction_catalog(theater)
+        writer = runpy.run_path(str(theater / "director/script.py"))
+        catalog, catalog_id = direction_catalog(theater, config["cast"])
         if not previous or checkpoint.get("catalog") != catalog_id:
-            brief["catalog"] = catalog
+            brief["catalog"] = writer["public_catalog"](catalog)
         (folder / "catalog.json").write_text(
             json.dumps(catalog, ensure_ascii=False), encoding="utf8"
         )
@@ -327,7 +378,7 @@ async def run(ctx, task):
                 if previous
                 else "全配役のcharacters設定書を作り、セリフと演出に反映。"
             )
-            + "提示済みcatalogのIDだけで演出。stage-directionの形式で同じフォルダのscript.pyに標準入力で一度だけ提出。要旨・提出先・結果フラグのみ回答。",
+            + "catalogのIDとlimitsを守り、任意の数値は原則省略。stage-directionに従い同じフォルダのscript.pyに標準入力で一度だけ提出。要旨・提出先・結果フラグのみ回答。",
             source=session if previous else "new",
             inputs=[rel + "/brief.json", rel + "/script.py"],
             outputs=[{"path": rel + "/script.json", "target_chars": 2400}],
@@ -348,12 +399,17 @@ async def run(ctx, task):
             raise ValueError("提出物を確認してください")
         session = result["session"]
         # Never trust files returned by the model as the source of business facts.
-        draft = runpy.run_path(str(theater / "director/script.py"))["customize"](
-            brief, json.loads(path.read_bytes()), catalog
-        )
-        previous = await asyncio.to_thread(
-            publish, config, workspace, records, draft, previous
-        )
+        try:
+            draft = writer["customize"](brief, json.loads(path.read_bytes()), catalog)
+            previous = await asyncio.to_thread(
+                publish, config, workspace, records, draft, previous
+            )
+        except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+            detail = getattr(exc, "detail", {"reason": type(exc).__name__})
+            report = state_dir / f"{task}-{ctx.job}.error.json"
+            with report.open("x", encoding="utf8") as f:
+                json.dump(detail, f, ensure_ascii=False)
+            raise
     temp = pending.with_suffix(".tmp")
     temp.write_text(
         json.dumps(

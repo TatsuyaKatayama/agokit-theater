@@ -17,13 +17,33 @@ for (const spec of Object.values({
 }
 const valid = ajv.compile(schema);
 export function validate(show) {
-  if (!valid(show))
-    throw new Error(
-      "Invalid scenario: " +
-        valid.errors[0].instancePath +
-        " " +
-        valid.errors[0].message,
+  if (!valid(show)) {
+    const { instancePath: path, message, params } = valid.errors[0];
+    const keys = path.split("/").slice(1);
+    const value = keys.reduce((v, k) => v?.[k], show);
+    const event =
+      keys[0] === "scenes" ? show.scenes[keys[1]]?.fact?.event : undefined;
+    // Keep script text and conversation content out of diagnostics.
+    const actual =
+      typeof value === "number"
+        ? value
+        : Array.isArray(value)
+          ? value.length
+          : typeof value;
+    throw Object.assign(
+      new Error("Invalid scenario: " + path + " " + message),
+      {
+        detail: {
+          reason: "Invalid scenario",
+          event,
+          path,
+          actual,
+          expected: message,
+          limit: params.limit,
+        },
+      },
     );
+  }
   const cast = new Set(show.cast.map((a) => a.id));
   if (cast.size !== show.cast.length) throw new Error("Duplicate cast");
   if (show.cast.some((a) => a.profile) && show.cast.some((a) => !a.profile))

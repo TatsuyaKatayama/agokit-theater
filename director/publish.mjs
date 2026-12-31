@@ -154,5 +154,13 @@ if (
   let input = "";
   process.stdin.setEncoding("utf8");
   for await (const chunk of process.stdin) input += chunk;
-  console.log(await publish(process.argv[2], JSON.parse(input)));
+  try {
+    console.log(await publish(process.argv[2], JSON.parse(input)));
+  } catch (error) {
+    const reason =
+      error.code ??
+      (error instanceof SyntaxError ? "Invalid JSON" : error.message);
+    console.error(JSON.stringify(error.detail ?? { reason }));
+    process.exitCode = 1;
+  }
 }
