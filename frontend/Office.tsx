@@ -122,7 +122,8 @@ function Actor({
     frame.speaking &&
     (scene.state === "talking" || frame.room === "owner");
   const report = pose.folder || (secretary && scene.cue?.kind === "owner");
-  const reviewing = active && scene.cue?.kind === "review";
+  const reviewing =
+    active && (scene.cue?.kind === "review" || !!scene.fact.branch);
   const showSpeech = active && frame.speaking;
   useFrame(({ clock }) => {
     if (!pose.visible) return;
