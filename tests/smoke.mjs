@@ -43,6 +43,28 @@ try {
     () => document.querySelectorAll(".actor").length === 4,
   );
   await page.screenshot({ path: "artifacts/theater.png" });
+  const fit = page.getByTitle("画面にフィット");
+  const expand = page.getByTitle("全画面表示");
+  assert.notEqual(
+    await fit.locator("svg").innerHTML(),
+    await expand.locator("svg").innerHTML(),
+  );
+  await fit.click();
+  await expand.click();
+  const engineer = page.locator('.actor[data-role="engineer"] button');
+  const filter = page.getByLabel("担当で絞り込み");
+  await engineer.click();
+  await page.waitForSelector(".sheet-body:has-text('試しながら考える')");
+  await page.screenshot({ path: "artifacts/avatar-card.png" });
+  await page.keyboard.press("Escape");
+  await page.getByTitle("全画面を解除").click();
+  assert.equal(await filter.inputValue(), "-1");
+  await engineer.click();
+  await page.getByRole("button", { name: "実装の履歴を見る" }).click();
+  assert.equal(await filter.inputValue(), "2");
+  await engineer.click();
+  await page.getByRole("button", { name: "履歴の絞り込みを解除" }).click();
+  assert.equal(await filter.inputValue(), "-1");
   await page.getByTitle("案件の概要").click();
   await page
     .getByRole("button", { name: "設計", exact: true })
@@ -120,6 +142,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(600);
   await page.screenshot({ path: "artifacts/retro-mobile.png" });
+  await engineer.click();
+  await page.waitForSelector(".sheet-body:has-text('監査の直前だけ弱気')");
+  await page.screenshot({ path: "artifacts/avatar-mobile.png" });
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
   await moveTo(218);
   await page.waitForSelector('[data-role="owner"]');
@@ -170,6 +196,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(650);
   await page.screenshot({ path: "artifacts/mobile.png" });
+  await page.locator('.actor[data-role="reviewer"] button').click();
+  assert.equal(await filter.inputValue(), "3");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await filter.selectOption("-1");
   await page.getByTitle("案件の概要").click();
   assert.equal(await page.locator(".characters").count(), 0);
   await page.keyboard.press("Escape");

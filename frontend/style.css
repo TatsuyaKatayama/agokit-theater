@@ -1096,6 +1096,14 @@ h2 em {
   color: #142b48;
   font-weight: 700;
 }
+.profile-history {
+  margin-top: 18px;
+  padding: 11px;
+  width: 100%;
+  background: #e7eeff;
+  color: #295ee3;
+  font-weight: 600;
+}
 .sheet-body dl {
   display: grid;
   grid-template-columns: 3em minmax(0, 1fr);

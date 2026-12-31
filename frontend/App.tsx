@@ -11,10 +11,12 @@ import {
   Clapperboard,
   Download,
   FileSearch,
+  Focus,
   FolderOpen,
   GitFork,
   History,
-  Maximize,
+  Maximize2,
+  Minimize2,
   MessagesSquare,
   Minus,
   Pause,
@@ -22,7 +24,6 @@ import {
   Plus,
   Radio,
   RotateCcw,
-  Scan,
   SkipBack,
   SkipForward,
   X,
@@ -37,6 +38,7 @@ import {
   duration,
   indexAt,
   type Show,
+  type CharacterProfile,
   type Entry,
   type Scene,
 } from "./model";
@@ -249,19 +251,30 @@ function CharacterSheets({ show }: { show: Show }) {
           </button>
         ))}
       </div>
-      <div className="sheet-body" aria-live="polite">
-        <dl>
-          <dt>性格</dt>
-          <dd>{profile.personality}</dd>
-          <dt>口調</dt>
-          <dd>{profile.voice}</dd>
-          <dt>仕草</dt>
-          <dd>{profile.gesture}</dd>
-        </dl>
-        <blockquote style={{ borderLeftColor: colors[selected] }}>
-          <small>セリフ例</small>「{profile.example}」
-        </blockquote>
-      </div>
+      <CharacterBody profile={profile} color={colors[selected]} />
+    </div>
+  );
+}
+function CharacterBody({
+  profile,
+  color,
+}: {
+  profile: CharacterProfile;
+  color: string;
+}) {
+  return (
+    <div className="sheet-body" aria-live="polite">
+      <dl>
+        <dt>性格</dt>
+        <dd>{profile.personality}</dd>
+        <dt>口調</dt>
+        <dd>{profile.voice}</dd>
+        <dt>仕草</dt>
+        <dd>{profile.gesture}</dd>
+      </dl>
+      <blockquote style={{ borderLeftColor: color }}>
+        <small>セリフ例</small>「{profile.example}」
+      </blockquote>
     </div>
   );
 }
@@ -332,7 +345,7 @@ function App() {
   const [playing, setPlaying] = useState(false);
   const [skip, setSkip] = useState(false);
   const [follow, setFollow] = useState(false);
-  const [panel, setPanel] = useState("");
+  const [panel, setPanel] = useState<string | { profileIndex: number }>("");
   const [detail, setDetail] = useState(-1);
   const [filter, setFilter] = useState(-1);
   const [labels, setLabels] = useState(true);
@@ -419,6 +432,13 @@ function App() {
                 : 0,
         );
         setFollow(atEdge);
+        setPanel((p) =>
+          typeof p === "object" &&
+          (old?.cast[p.profileIndex]?.id !== next.cast[p.profileIndex]?.id ||
+            !next.cast[p.profileIndex]?.profile)
+            ? ""
+            : p,
+        );
         setFilter(-1);
         setDetail(-1);
         setPlaying(false);
@@ -512,6 +532,14 @@ function App() {
     setFilter((f) => (f === i ? -1 : i));
     setWide(false);
   }, []);
+  const nameClick = useCallback(
+    (i: number) => {
+      if (!show?.cast[i]?.profile) return actorClick(i);
+      setPlaying(false);
+      setPanel({ profileIndex: i });
+    },
+    [show, actorClick],
+  );
   if (!show || !scene || notice)
     return (
       <main className="loading">
@@ -539,6 +567,9 @@ function App() {
   const versions = library.versions.get(identity(show)) ?? [];
   const activeSeries = library.latest.get(series(show));
   const evidence = show.scenes[detail];
+  const profileIndex = typeof panel === "object" ? panel.profileIndex : -1;
+  const member = show.cast[profileIndex];
+  const wideLabel = wide ? "全画面を解除" : "全画面表示";
   const visit = evidence?.cue?.kind === "visit" ? evidence.cue : null;
   const choose = (x: Entry) => {
     setPanel("");
@@ -666,16 +697,22 @@ function App() {
                 <MessagesSquare />
               </button>
               <button
-                title="カメラを戻す"
+                title="画面にフィット"
+                aria-label="画面にフィット"
                 onClick={() => {
                   setZoom(1);
                   setReset((n) => n + 1);
                 }}
               >
-                <Scan />
+                <Focus />
               </button>
-              <button title="表示切替" onClick={() => setWide(!wide)}>
-                <Maximize />
+              <button
+                title={wideLabel}
+                aria-label={wideLabel}
+                aria-pressed={wide}
+                onClick={() => setWide(!wide)}
+              >
+                {wide ? <Minimize2 /> : <Maximize2 />}
               </button>
             </div>
             <Office
@@ -685,6 +722,7 @@ function App() {
               frame={frame}
               labels={labels}
               select={actorClick}
+              selectName={nameClick}
               reset={reset}
               zoom={zoom}
             />
@@ -918,10 +956,10 @@ function App() {
           </section>
         </aside>
       </main>
-      {panel && panel !== "info" && (
+      {typeof panel === "string" && panel && panel !== "info" && (
         <div className="shield" onClick={() => setPanel("")} />
       )}
-      {(evidence || panel === "info") && (
+      {(evidence || panel === "info" || member?.profile) && (
         <div
           className="veil"
           onClick={() => {
@@ -931,11 +969,18 @@ function App() {
         >
           <section
             role="dialog"
+            aria-labelledby="dialog-title"
             className="dialog"
             onClick={(e) => e.stopPropagation()}
           >
             <h2>
-              {evidence ? "イベント詳細" : "案件概要"}
+              <span id="dialog-title">
+                {member?.profile
+                  ? member.name + "のキャラクター設定"
+                  : evidence
+                    ? "イベント詳細"
+                    : "案件概要"}
+              </span>
               <button
                 title="閉じる"
                 onClick={() => {
@@ -947,9 +992,34 @@ function App() {
               </button>
             </h2>
             <small>
-              {show.org} / {show.project}　親ジョブ #{show.job}
+              {member?.profile ? (
+                "ディレクター　" + show.by
+              ) : (
+                <>
+                  {show.org} / {show.project}　親ジョブ #{show.job}
+                </>
+              )}
             </small>
-            {evidence ? (
+            {member?.profile ? (
+              <>
+                <CharacterBody
+                  profile={member.profile}
+                  color={colors[profileIndex]}
+                />
+                <button
+                  className="profile-history"
+                  onClick={() => {
+                    setPanel("");
+                    actorClick(profileIndex);
+                  }}
+                >
+                  <History />
+                  {filter === profileIndex
+                    ? "履歴の絞り込みを解除"
+                    : member.name + "の履歴を見る"}
+                </button>
+              </>
+            ) : evidence ? (
               <>
                 <h3>{evidence.fact.text}</h3>
                 <p>
