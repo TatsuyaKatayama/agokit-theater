@@ -7,7 +7,7 @@
 1. agokit init で演出用の別組織を作り、[定義](../organizations/director/)の agents、skills、teams、deployments、workflows を配置する。既存の保守組織を上書きしない。環境に合わせて kiro-wsl ランタイムを別途登録し、モデルとツール権限を確認する。配置は agokit update、受付は agokit start で行う。あらかじめ演出先の案件 screening を用意する。
 2. theater.example.json を演出組織直下の theater.local.json にコピー。source は閲覧許可を得た観測先の組織ルート、theater はこのリポジトリのルート、cli と node は管理側の実行ファイルの絶対パス。設定ファイルは信頼する管理者だけが編集する。公開やリポジトリへの追加は禁止。
 3. 許可された org、project、job、jobs を記入する。jobs はジョブIDから工程番号（0起点）への明示的な対応表。親と対象の子を列挙する。別の演出は異なるキーと director ID、別のエージェント定義を使う。自組織と対象外のジョブを混ぜない。
-4. request.json を演出組織に置き、内容を確認して agokit --json service submit request.json で1件だけ委託する。別の実行には一意の依頼IDを使う。保留・未確認案件の再投入はしない。
+4. request.json を演出組織に置き、内容を確認して agokit --json service submit request.json で1件だけ委託する。別の実行には一意の依頼IDを使う。保留・未確認案件の再投入はしない。委託後は下記の決裁手順に従う。
 5. 出力は workspaces/screening/library。シナリオを閲覧できる利用者にだけ読取を許可する。プレーヤーの起動時に THEATER_LIBRARY にこの専用フォルダの絶対パスを指定する。案件ワークスペース全体を指定しない。フォルダ内の全シナリオをローカルの同一PC上で閲覧できる。
 
 ## 何が送られるか
@@ -34,6 +34,13 @@
 - 管理側の publish.mjs は信頼した取得記録から事実と時間を埋め、契約に合う新しい版だけを公開する。担当の自己申告で事実を置換しない。演出上の人物と記録上の担当は異なり得る。選ばれた場面は最大3,000、登場人物は最大4人、工程は最大20。記録順を優先し同秒の場面は1秒以上離す。
 - 同じ director の新しい版では前の場面を保持する。工程・配役の変更時は別の演出キーと director ID を使う。既存の版は上書きしない。
 - 観測先は信頼できる環境に限定する。エージェントへの指示だけでOSのアクセスを制限することはできない。
+
+## 台本の検収と決裁
+
+1. 秘書が起案する direct WF は、Director の指示結果・提出先・内容を照合し、前版と合成した台本全体を保存せずに検査する。合格時に限り `ctx.review()` で今回の指示の子ジョブを採用する。判定範囲は演出用の提出物に限る。観測元の案件には決裁を記録しない。
+2. 子の決裁が completed になってから台本を保存し、取得位置を更新する。決裁未完了・異常時は pending を残し停止する。決裁済みでも保存に失敗した場合は公開状況と台帳を個別に照合し、再投入しない。
+3. 親の採否は秘書が決める。`agokit --json service show <依頼ID>` で親IDを取得し、`agokit --json job show <親ID>` の decision_guidance.next_jobs、blockers を確認する。候補の decision_policy・votes と台本、取得位置、pending の有無を照合する。子が未決裁の場合は理由を調べる。候補が空なら決裁を繰り返さない。
+4. 親が候補で受入条件を満たしたら `agokit workflow decide <親ID> accept --by secretary --reason "検収結果"` を実行し、親を再照会する。サービスに held が残っている場合も、完了済みジョブの再開や再委託は行わない。
 
 ## 定期監視と停止
 
