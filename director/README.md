@@ -1,5 +1,12 @@
 # Director の導入と上演
 
+## 保守の入口
+
+保守対象は [演出組織の定義とスキル](../organizations/director/)、[生成WF](../organizations/director/workflows/direct.py)、[演出候補](../catalog/README.md) とこのフォルダ。演出を実行するDirectorは別組織に所属する。
+
+- [actions.py](actions.py) が記録を動作へ分解し、[script.py](script.py) が演出差分を検査する。[publish.mjs](publish.mjs) が前版・記録と合成して保存する。
+- ルートで `python -B -m unittest discover -s tests/director_tests` と `node --test tests/director_tests/publish.test.mjs` を実行する。演出候補の変更時は [共通契約](../contracts/README.md) の試験も行う。
+
 同梱デモはこの設定を必要としない。agokit 31058e3 以降の担当別セッション継続、管理側 Node.js 24、KAS 側 Python 3.11 以降を使用する。管理PCとWSLで同じ案件領域を読み書きできる構成に限る。
 
 ## 観測と生成

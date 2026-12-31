@@ -1,5 +1,5 @@
 import { Billboard } from "@react-three/drei";
-import type { Reaction } from "./model";
+import type { Reaction } from "../../contracts/scenario";
 const tau = Math.PI * 2;
 const sun = "#ffbe32",
   gold = "#ffeb72",
