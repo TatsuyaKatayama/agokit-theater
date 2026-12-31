@@ -10,18 +10,39 @@ import {
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID, createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 export function compose({ meta, records, draft }, previous) {
   const { org, project, job, director, by, title, live, steps, cast } = meta;
   const key = JSON.stringify([org, project, job, director]);
+  const roles = cast.map(({ id, name }) => ({ id, name }));
+  let actors = roles;
   if (previous) {
     validate(previous);
     const p = previous;
     if (
       JSON.stringify([p.org, p.project, p.job, p.director]) !== key ||
-      JSON.stringify([cast, steps]) !== JSON.stringify([p.cast, p.steps])
+      !isDeepStrictEqual(
+        roles,
+        p.cast.map(({ id, name }) => ({ id, name })),
+      ) ||
+      !isDeepStrictEqual(steps, p.steps)
     )
       throw Error("Source, cast or workflow changed");
+    if (draft.characters !== undefined)
+      throw Error("Character sheets are fixed for this production");
+    actors = p.cast;
+  } else if (draft.characters !== undefined) {
+    const sheets = draft.characters;
+    if (
+      !sheets ||
+      Array.isArray(sheets) ||
+      typeof sheets !== "object" ||
+      Object.keys(sheets).length !== roles.length ||
+      roles.some((a) => !Object.hasOwn(sheets, a.id))
+    )
+      throw Error("Character sheets must match cast");
+    actors = roles.map((a) => ({ ...a, profile: sheets[a.id] }));
   }
   const revision = (previous?.revision ?? 0) + 1;
   const id =
@@ -92,7 +113,7 @@ export function compose({ meta, records, draft }, previous) {
     live,
     sample: false,
     summary: draft.summary,
-    cast,
+    cast: actors,
     steps,
     scenes,
   });

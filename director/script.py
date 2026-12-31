@@ -13,10 +13,31 @@ def check_options(values, catalog):
             )
 
 
+def check_characters(cast, sheets):
+    ids = {member["id"] for member in cast}
+    if not isinstance(sheets, dict) or set(sheets) != ids:
+        raise ValueError("characters は全配役のIDを一度ずつ指定してください")
+    for actor, sheet in sheets.items():
+        if not isinstance(sheet, dict) or set(sheet) != {
+            "personality",
+            "voice",
+            "gesture",
+            "example",
+        }:
+            raise ValueError(f"{actor} の設定書の項目が不正です")
+        for field, text in sheet.items():
+            if not isinstance(text, str) or not text.strip() or len(text) > 64:
+                raise ValueError(f"{actor}.{field} は1〜64文字です")
+
+
 def customize(brief, draft, catalog=None):
     """Return a complete script, changing presentation only on trusted actions."""
-    if set(draft) != {"summary", "changes"} or not isinstance(draft["changes"], list):
-        raise ValueError("summary and changes required")
+    fields = {"summary", "changes"}
+    if "cast" in brief:
+        check_characters(brief["cast"], draft.get("characters"))
+        fields.add("characters")
+    if set(draft) != fields or not isinstance(draft["changes"], list):
+        raise ValueError("Invalid draft fields. characters は初回だけ提出してください")
     if (
         not isinstance(draft["summary"], str)
         or not 1 <= len(draft["summary"].strip()) <= 300
@@ -65,7 +86,10 @@ def customize(brief, draft, catalog=None):
             ):
                 raise ValueError("Invalid reaction")
         scenes[event].update(patch)
-    return dict(summary=draft["summary"], scenes=list(scenes.values()))
+    result = dict(summary=draft["summary"], scenes=list(scenes.values()))
+    if "characters" in draft:
+        result["characters"] = draft["characters"]
+    return result
 
 
 def check(brief, draft):
@@ -178,6 +202,7 @@ if __name__ == "__main__":
         "--history",
         "--script",
         "--catalog",
+        "--characters",
     ):
         key = sys.argv[1][2:]
         if key == "catalog":
@@ -186,7 +211,9 @@ if __name__ == "__main__":
             data = brief[key]
         else:
             data = json.loads((folder / "context.json").read_bytes())[key]
-        if len(sys.argv) > 2 and key != "catalog":
+        if key == "characters" and len(sys.argv) > 2:
+            data = {actor: data[actor] for actor in sys.argv[2:] if actor in data}
+        elif len(sys.argv) > 2 and key != "catalog":
             data = [s for s in data if str(s["event"]) in sys.argv[2:]]
         print(json.dumps(data, ensure_ascii=False))
         sys.exit(0)

@@ -43,6 +43,13 @@ try {
     () => document.querySelectorAll(".actor").length === 4,
   );
   await page.screenshot({ path: "artifacts/theater.png" });
+  await page.getByTitle("案件の概要").click();
+  await page
+    .getByRole("button", { name: "設計", exact: true })
+    .and(page.locator(".cast-picker button"))
+    .click();
+  await page.waitForSelector(".sheet-body:has-text('利用者の小さな迷い')");
+  await page.keyboard.press("Escape");
   await page.getByTitle("次のイベント").click();
   await page.locator(".events button").first().click();
   assert.match(await page.getByRole("dialog").innerText(), /event/);
@@ -51,6 +58,20 @@ try {
   await page.locator(".menu button").last().click();
   await page.waitForSelector("text=設計の席へ");
   assert.equal(await page.getByLabel("再生位置").inputValue(), "96");
+  await page.getByTitle("案件の概要").click();
+  await page.locator(".cast-picker button").filter({ hasText: "実装" }).click();
+  await page.waitForSelector(".sheet-body:has-text('監査の直前だけ弱気')");
+  const saved = page.waitForEvent("download");
+  await page.getByLabel("全員の設定書を保存").click();
+  const download = await saved;
+  const { readFile } = await import("node:fs/promises");
+  const sheets = JSON.parse(
+    await readFile(await download.path(), "utf8"),
+  ).characters;
+  assert.equal(Object.keys(sheets).length, 4);
+  assert.match(sheets.engineer.personality, /監査の直前だけ弱気/);
+  await page.screenshot({ path: "artifacts/characters.png" });
+  await page.keyboard.press("Escape");
   const moveTo = async (time) => {
     await page.getByLabel("再生位置").evaluate((input, t) => {
       Object.getOwnPropertyDescriptor(
@@ -149,6 +170,9 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(650);
   await page.screenshot({ path: "artifacts/mobile.png" });
+  await page.getByTitle("案件の概要").click();
+  assert.equal(await page.locator(".characters").count(), 0);
+  await page.keyboard.press("Escape");
   assert.ok(
     await page.evaluate(() => document.documentElement.scrollWidth <= 390),
   );

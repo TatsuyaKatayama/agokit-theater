@@ -1041,6 +1041,83 @@ h2 em {
   padding: 13px;
   border-radius: 8px;
 }
+.characters {
+  margin-top: 20px;
+  border-top: 1px solid #e3eaf4;
+  padding-top: 18px;
+}
+.sheet-heading,
+.sheet-heading a,
+.cast-picker {
+  display: flex;
+  align-items: center;
+}
+.sheet-heading {
+  justify-content: space-between;
+  gap: 8px;
+}
+.sheet-heading h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.sheet-heading a {
+  font-size: 12px;
+  gap: 4px;
+  color: #315dd0;
+  text-decoration: none;
+}
+.sheet-heading a:hover {
+  text-decoration: underline;
+}
+.cast-picker {
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 14px 0 12px;
+}
+.cast-picker button {
+  font-size: 12px;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #d9e3f0;
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.cast-picker i {
+  background: var(--role-color);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.cast-picker button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--role-color) 10%, white);
+  border-color: var(--role-color);
+  color: #142b48;
+  font-weight: 700;
+}
+.sheet-body dl {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  gap: 9px 4px;
+  line-height: 1.55;
+  padding: 0;
+  background: transparent;
+}
+.sheet-body dd {
+  margin: 0;
+}
+.sheet-body blockquote {
+  border-left: 3px solid;
+  background: #f3f6fb;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.sheet-body small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
 .expanded aside,
 .expanded header {
   display: none;

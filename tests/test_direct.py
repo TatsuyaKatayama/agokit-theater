@@ -188,6 +188,25 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["scenes"][1], brief["actions"][1])
         self.assertEqual(brief["actions"][0]["speech"], "元の発言")
 
+    def test_character_sheets_follow_cast_and_cannot_change_on_update(self):
+        profile = dict(
+            personality="冷静", voice="簡潔", gesture="頷く", example="確認します。"
+        )
+        brief = dict(cast=[dict(id="lead")], actions=[dict(event=1)])
+        changes = dict(summary="試験", changes=[])
+        for sheets in [
+            None,
+            {},
+            {"other": profile},
+            {"lead": dict(profile, voice=" ")},
+            {"lead": dict(profile, gesture="x" * 65)},
+            {"lead": dict(profile, agent="other")},
+        ]:
+            with self.assertRaises(ValueError):
+                customize(brief, dict(changes, characters=sheets))
+        with self.assertRaises(ValueError):
+            customize(dict(actions=[]), dict(changes, characters={"lead": profile}))
+
     async def test_pipeline(self):
         async def act(role, prompt, **kwargs):
             self.assertEqual(role, "director")
@@ -211,6 +230,24 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
                     )
                 ],
             )
+            if "cast" in brief:
+                script["characters"] = {
+                    actor["id"]: dict(
+                        personality="穏やか",
+                        voice="丁寧",
+                        gesture="頷く",
+                        example="確認しました。",
+                    )
+                    for actor in brief["cast"]
+                }
+            else:
+                self.assertNotIn("characters", brief)
+                self.assertNotIn("characterHints", brief)
+                output = subprocess.check_output(
+                    [sys.executable, "-X", "utf8", tool, "--characters", "architect"]
+                )
+                self.assertEqual(list(json.loads(output)), ["architect"])
+                self.assertEqual(json.loads(output)["architect"]["voice"], "丁寧")
             subprocess.run(
                 [sys.executable, tool], input=json.dumps(script).encode(), check=True
             )
@@ -249,6 +286,8 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual([s["fact"]["event"] for s in latest["scenes"]], [2, 3])
         self.assertEqual(latest["scenes"][1]["direction"]["camera"], "close")
+        self.assertEqual(latest["cast"], json.loads(show)["cast"])
+        self.assertTrue(all(a["profile"]["voice"] == "丁寧" for a in latest["cast"]))
         self.ctx.job = 5
         self.ctx.instruct.side_effect = ValueError("継続不能")
         with patch.object(

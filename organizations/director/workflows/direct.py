@@ -211,7 +211,7 @@ def materials(config, actions, records, prior, lines, first):
             title=config["title"],
             purpose=config.get("purpose", ""),
             cast=config["cast"],
-            characters=config.get("characters", {}),
+            characterHints=config.get("characters", {}),
             steps=config["steps"],
             calls=lines,
         )
@@ -286,12 +286,13 @@ async def run(ctx, task):
     theater = Path(config["theater"])
     engine = runpy.run_path(str(theater / "director/actions.py"))
     prior = []
+    characters = {}
     if previous:
         if type(session) is not int or session <= 0:
             raise ValueError("前回の内部セッションIDを確認してください")
-        prior = json.loads((workspace / "library" / (previous + ".json")).read_bytes())[
-            "scenes"
-        ]
+        last = json.loads((workspace / "library" / (previous + ".json")).read_bytes())
+        prior = last["scenes"]
+        characters = {a["id"]: a["profile"] for a in last["cast"] if "profile" in a}
     actions = engine["plan"](config, records, prior)
     catalog_id = checkpoint.get("catalog")
     if actions:
@@ -302,6 +303,7 @@ async def run(ctx, task):
         brief, context = await asyncio.to_thread(
             materials, config, actions, records, prior, lines, not previous
         )
+        context["characters"] = characters
         (folder / "context.json").write_text(
             json.dumps(context, ensure_ascii=False), encoding="utf8"
         )
@@ -319,7 +321,13 @@ async def run(ctx, task):
         )
         result = await ctx.instruct(
             "director",
-            "今回のbrief.jsonを読み、提示済みcatalogのIDだけで演出。stage-directionの形式で同じフォルダのscript.pyに標準入力で一度だけ提出。要旨・提出先・結果フラグのみ回答。",
+            "今回のbrief.jsonを読み、"
+            + (
+                "前回の人物設定に沿って差分のみ作成。"
+                if previous
+                else "全配役のcharacters設定書を作り、セリフと演出に反映。"
+            )
+            + "提示済みcatalogのIDだけで演出。stage-directionの形式で同じフォルダのscript.pyに標準入力で一度だけ提出。要旨・提出先・結果フラグのみ回答。",
             source=session if previous else "new",
             inputs=[rel + "/brief.json", rel + "/script.py"],
             outputs=[{"path": rel + "/script.json", "target_chars": 2400}],

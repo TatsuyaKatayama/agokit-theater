@@ -26,6 +26,8 @@ export function validate(show) {
     );
   const cast = new Set(show.cast.map((a) => a.id));
   if (cast.size !== show.cast.length) throw new Error("Duplicate cast");
+  if (show.cast.some((a) => a.profile) && show.cast.some((a) => !a.profile))
+    throw Error("Incomplete character sheets");
   show.steps.forEach(({ actor, parents }, i) => {
     if (
       !cast.has(actor) ||

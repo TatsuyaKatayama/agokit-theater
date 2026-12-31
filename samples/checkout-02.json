@@ -14,19 +14,43 @@
   "cast": [
     {
       "id": "secretary",
-      "name": "秘書"
+      "name": "秘書",
+      "profile": {
+        "personality": "仕事を小さな冒険に変えるまとめ役。",
+        "voice": "勢いよく作戦名をつけて呼びかける。",
+        "gesture": "両手を広げ、全員を見回す。",
+        "example": "本日の敵は、入力欄の多さです！"
+      }
     },
     {
       "id": "architect",
-      "name": "設計"
+      "name": "設計",
+      "profile": {
+        "personality": "完成した設計図を自慢したくて仕方がない。",
+        "voice": "料理にたとえて提案する。",
+        "gesture": "ひらめくと人差し指を立てる。",
+        "example": "設計図、焼きたてです！"
+      }
     },
     {
       "id": "engineer",
-      "name": "実装"
+      "name": "実装",
+      "profile": {
+        "personality": "強気に見えて監査の直前だけ弱気。",
+        "voice": "普段は軽快。緊張すると語尾が短くなる。",
+        "gesture": "結果を待つ間そわそわし、合格で跳び上がる。",
+        "example": "自信作です。監査、よろしく！"
+      }
     },
     {
       "id": "reviewer",
-      "name": "監査"
+      "name": "監査",
+      "profile": {
+        "personality": "小さな矛盾を追いかける探偵気質。",
+        "voice": "真顔で探偵のような一言を添える。",
+        "gesture": "判断する直前に眼鏡を光らせる。",
+        "example": "どれどれ、虫眼鏡の出番ですね。"
+      }
     }
   ],
   "steps": [

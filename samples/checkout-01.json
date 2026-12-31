@@ -14,19 +14,43 @@
   "cast": [
     {
       "id": "secretary",
-      "name": "秘書"
+      "name": "秘書",
+      "profile": {
+        "personality": "全体を見渡し、困っている人に気づく。",
+        "voice": "結論を先に、丁寧に依頼する。",
+        "gesture": "相手が話し終わるまで待って頷く。",
+        "example": "では、次は設計をお願いします。"
+      }
     },
     {
       "id": "architect",
-      "name": "設計"
+      "name": "設計",
+      "profile": {
+        "personality": "利用者の小さな迷いも見逃さない。",
+        "voice": "具体例を挙げ、短い質問で確かめる。",
+        "gesture": "画面を指し、少し首をかしげる。",
+        "example": "入力が空のとき、何が見えますか？"
+      }
     },
     {
       "id": "engineer",
-      "name": "実装"
+      "name": "実装",
+      "profile": {
+        "personality": "試しながら考える行動派。",
+        "voice": "試したことと結果を一緒に伝える。",
+        "gesture": "発見があるとすぐに顔を上げる。",
+        "example": "桁数を一つ増やして試しました。"
+      }
     },
     {
       "id": "reviewer",
-      "name": "監査"
+      "name": "監査",
+      "profile": {
+        "personality": "冷静で、例外ほど丁寧に確かめる。",
+        "voice": "根拠を示してから判断を伝える。",
+        "gesture": "資料を一度見直してから頷く。",
+        "example": "境界値の記録も確認できました。"
+      }
     }
   ],
   "steps": [
