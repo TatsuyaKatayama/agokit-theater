@@ -7,6 +7,36 @@ import { validate } from "../contracts/check.mjs";
 const at = (t, follow = false) =>
   stageAt(show, indexAt(show, t), t, duration(show), follow);
 const location = (p) => [p.x, p.z];
+test("report to the requester and continue directly to the next desk", () => {
+  const visit = (kind, event, target, sourceEvent) => ({
+    actor: "architect",
+    at: event === 1 ? 0 : 10,
+    fact: { kind, event },
+    cue: { kind: "visit", visitor: "architect", target, sourceEvent },
+  });
+  const report = visit("response", 1, "secretary");
+  const next = visit("request", 2, "reviewer", 1);
+  const run = { ...show, scenes: [report, next] };
+  const frame = (t) => stageAt(run, t < 10 ? 0 : 1, t, 20);
+  const actor = (t) => frame(t).poses[1];
+  assert.equal(frame(5).poses[0].seat, 1);
+  assert.equal(frame(5).poses[0].listening, true);
+  assert.deepEqual(location(actor(9.99)), location(actor(10)));
+  assert.equal(frame(11).speaking, false);
+  assert.ok(frame(15).poses[3].listening);
+  assert.equal(actor(20).seat, 1);
+  for (let t = 5; t <= 15; t += 0.25) assert.equal(actor(t).seat, 0);
+  next.cue.target = "secretary";
+  assert.equal(frame(10).speaking, true);
+  assert.deepEqual(location(actor(5)), location(actor(15)));
+  next.gapSeconds = 60;
+  assert.equal(actor(10).seat, 1);
+  delete next.gapSeconds;
+  next.cue.sourceEvent = 99;
+  assert.equal(actor(10).seat, 1);
+  run.scenes.pop();
+  assert.equal(stageAt(run, 0, 10, 10).poses[1].seat, 1);
+});
 test("each meeting speaker has time in the same room; effects use the replay clock", () => {
   const m = show.scenes.find((s) => s.cue?.kind === "meeting");
   const run = {

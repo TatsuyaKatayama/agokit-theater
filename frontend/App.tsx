@@ -48,6 +48,13 @@ import "./style.css";
 
 const speeds = [1, 2, 5, 10, 30, 60];
 function chapter(s: Scene) {
+  if (s.fact.branch) return "監査 · " + s.fact.text;
+  if (
+    s.cue?.kind === "visit" &&
+    s.fact.kind === "response" &&
+    s.actor === s.cue.visitor
+  )
+    return "完了報告 · " + s.fact.text;
   switch (s.cue?.kind) {
     case "owner":
       return "オーナーへ報告";

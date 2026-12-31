@@ -128,6 +128,19 @@ export function cueKey(s: Scene) {
     );
   return cue.kind === "owner" ? "owner" : String(s.fact.event);
 }
+// Two linked records can be one continuous visit, even across script revisions.
+function handoffFrom(report?: Scene, request?: Scene) {
+  if (
+    report?.cue?.kind === "visit" &&
+    request?.cue?.kind === "visit" &&
+    report.fact.kind === "response" &&
+    request.fact.kind === "request" &&
+    request.cue.sourceEvent === report.fact.event &&
+    report.cue.visitor === request.cue.visitor &&
+    !request.gapSeconds
+  )
+    return report.cue.target;
+}
 export function stageAt(
   show: Show,
   idx: number,
@@ -206,14 +219,26 @@ export function stageAt(
     if (!cue && scene.zone === "desk") return frame;
     const i = index(cue ? cue.visitor : scene.actor);
     const j = cue ? index(cue.target) : -1;
+    const from = handoffFrom(show.scenes[first - 1], show.scenes[first]);
+    const onward = handoffFrom(show.scenes[last], show.scenes[last + 1]);
+    const origin = from ? index(from) : -1;
+    const movingOn = origin >= 0 && origin !== j;
+    const returning = t > 0.5 && !onward;
     const route: Point[] =
-      j >= 0
-        ? routeTo(i, j)
-        : [
-            home(i),
-            ...exits[i],
-            scene.zone === "board" ? [-0.57, -2.63] : [0.73, 1.68],
-          ];
+      movingOn && !returning
+        ? [
+            visits[origin],
+            [visits[origin][0], aisle],
+            [visits[j][0], aisle],
+            visits[j],
+          ]
+        : j >= 0
+          ? routeTo(i, j)
+          : [
+              home(i),
+              ...exits[i],
+              scene.zone === "board" ? [-0.57, -2.63] : [0.73, 1.68],
+            ];
     const point = route.at(-1)!;
     const pace = scene.direction?.pace ?? "normal";
     const seconds = {
@@ -223,12 +248,23 @@ export function stageAt(
       trudge: 4.6,
       slow: 5.3,
     }[pace];
+    const approach = origin >= 0 && origin === j ? duration : elapsed;
+    const departureTime = onward ? duration : duration - elapsed;
     const progress =
-      Math.min(elapsed, duration - elapsed) /
-      Math.min(seconds, duration * 0.34);
+      Math.min(approach, departureTime) / Math.min(seconds, duration * 0.34);
     const finish = pose(point, j >= 0 ? bearing(point, home(j)) : 0.48);
-    poses[i] = walk(route, progress, poses[i], finish);
-    if (t > 0.5 && progress < 1)
+    const departure =
+      movingOn && !returning
+        ? pose(visits[origin], bearing(visits[origin], home(origin)))
+        : poses[i];
+    poses[i] = walk(route, progress, departure, finish);
+    if (movingOn && !returning)
+      poses[origin].yaw = blend(
+        poses[origin].yaw,
+        bearing(home(origin), visits[origin]),
+        0.77 * (1 - smooth(progress / 0.4)),
+      );
+    if (returning && progress < 1)
       poses[i].yaw += Math.PI * smooth(Math.min(progress, 1 - progress) * 9);
     if (j >= 0)
       poses[j].yaw = blend(
@@ -240,9 +276,13 @@ export function stageAt(
     if (j >= 0 && frame.speaking)
       poses[scene.actor === show.cast[i].id ? j : i].listening = true;
     if (cue?.sourceEvent) poses[t < 0.5 ? i : j].folder = true;
+    if (onward || scene.fact.branch) poses[i].folder = true;
     if (!frame.speaking)
-      frame.note =
-        t > 0.5 ? "自席へ移動中" : cue ? name(cue.target) + "の席へ" : "移動中";
+      frame.note = returning
+        ? "自席へ移動中"
+        : cue
+          ? name(cue.target) + "の席へ"
+          : "移動中";
     else if (cue) frame.note = name(cue.visitor) + " → " + name(cue.target);
     return frame;
   }

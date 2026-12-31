@@ -67,6 +67,7 @@ def plan(config, records, prior=()):
     scenes = []
     outputs = {}
     requests = {}
+    review_requests = {}
     members = {}
 
     def person(value):
@@ -76,8 +77,11 @@ def plan(config, records, prior=()):
     def remember(f, actor, step, cue):
         if f["kind"] == "response" and f.get("status") == "completed":
             outputs[step] = (person(f.get("agent")) or actor, f["event"])
-        if f["kind"] == "request" and cue and cue["kind"] == "visit":
-            requests[(f.get("run"), f.get("session"))] = cue
+        if f["kind"] == "request":
+            visit = cue if cue and cue["kind"] == "visit" else None
+            requests[(step, f.get("run"), f.get("session"))] = visit
+            if f.get("run"):
+                review_requests[(step, f["run"])] = visit
 
     for s in prior:
         remember(s["fact"], s["actor"], s["step"], s.get("cue"))
@@ -99,6 +103,8 @@ def plan(config, records, prior=()):
         target = person(route.get("to")) or agent
         state, actor, cue = "talking", agent, None
         source = route.get("inputStep")
+        if source is None and not route.get("from") and len(spec["parents"]) == 1:
+            source = spec["parents"][0]
         if source is not None and source not in spec["parents"]:
             raise ValueError("引継ぎ元は依存工程を指定")
         handoff = outputs.get(source)
@@ -151,6 +157,9 @@ def plan(config, records, prior=()):
             speech = label + "のご確認をお願いします。"
         elif wf == "review" and kind == "finish":
             actor, cue = target, dict(kind="review")
+            request = review_requests.get((step, f.get("run")))
+            if request and request["target"] == actor and f.get("branch") in ("pass", "revise"):
+                cue = dict(kind="visit", visitor=actor, target=request["visitor"])
             speech = {"pass": "監査は合格です。", "revise": "修正をお願いします。"}.get(
                 f.get("branch"), "判定は未確認です。"
             )
@@ -170,14 +179,17 @@ def plan(config, records, prior=()):
             else:
                 actor, speech = target, label + "の依頼です。"
         elif kind == "response":
-            cue = requests.get((f.get("run"), f.get("session")))
-            if cue and cue["target"] != actor:
-                cue = None
+            request = requests.get((step, f.get("run"), f.get("session")))
+            if (wf != "review" and f.get("status") == "completed"
+                    and request and request["target"] == actor):
+                cue = dict(kind="visit", visitor=actor, target=request["visitor"])
             speech = (
                 ("回答をまとめました。" if wf == "consult" else "作業を終えました。")
                 if f.get("status") == "completed"
                 else "状況を報告します。"
             )
+            if wf == "review":
+                state, speech = "working", "監査内容を確認しています。"
         elif kind in ("start", "finish") and wf in (
             "instruction",
             "consult",
