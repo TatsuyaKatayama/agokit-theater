@@ -1,0 +1,13 @@
+{
+  "oneOf": [
+    {"const":"jump","title":"ジャンプ"},
+    {"const":"cheer","title":"ガッツポーズ"},
+    {"const":"bow","title":"お辞儀"},
+    {"const":"nod","title":"頷く"},
+    {"const":"despair","title":"頭を抱える"},
+    {"const":"clap","title":"拍手"},
+    {"const":"point","title":"指差し"},
+    {"const":"think","title":"考える"},
+    {"const":"fold","title":"腕組み"}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "oneOf": [
+    {"const":"bulb","title":"閃き"},
+    {"const":"petals","title":"花吹雪"},
+    {"const":"cloud","title":"曇天"},
+    {"const":"volcano","title":"火山噴火"},
+    {"const":"lightning","title":"雷"},
+    {"const":"flame","title":"炎"},
+    {"const":"sparkle","title":"きらめき"},
+    {"const":"sweat","title":"汗"},
+    {"const":"spiral","title":"渦巻き"},
+    {"const":"question","title":"疑問符"},
+    {"const":"ghost","title":"魂が抜ける"},
+    {"const":"glint","title":"眼鏡が光る"}
+  ]
+}

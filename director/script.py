@@ -5,7 +5,15 @@ from pathlib import Path
 import sys
 
 
-def customize(brief, draft):
+def check_options(values, catalog):
+    for key, value in values.items():
+        if key in catalog and (not isinstance(value, str) or value not in catalog[key]):
+            raise ValueError(
+                f"{key}={value!r} は未登録。候補 {', '.join(catalog[key])}"
+            )
+
+
+def customize(brief, draft, catalog=None):
     """Return a complete script, changing presentation only on trusted actions."""
     if set(draft) != {"summary", "changes"} or not isinstance(draft["changes"], list):
         raise ValueError("summary and changes required")
@@ -33,6 +41,9 @@ def customize(brief, draft):
                 raise ValueError("Invalid " + field)
         if "direction" in patch:
             d = patch["direction"]
+            choices = catalog or brief.get("catalog")
+            if not choices:
+                raise ValueError("演出カタログがありません")
             if not isinstance(d, dict) or set(d) - {
                 "camera",
                 "focus",
@@ -41,6 +52,13 @@ def customize(brief, draft):
                 "reactions",
             }:
                 raise ValueError("Invalid direction")
+            check_options(d, choices)
+            if not isinstance(d.get("reactions", []), list):
+                raise ValueError("Invalid reactions")
+            for reaction in d.get("reactions", []):
+                if not isinstance(reaction, dict) or "actor" not in reaction:
+                    raise ValueError("Invalid reaction")
+                check_options(reaction, choices)
             if any(
                 set(r) - {"actor", "motion", "emotion", "effect", "at", "span", "power"}
                 for r in d.get("reactions", [])
@@ -174,7 +192,7 @@ if __name__ == "__main__":
         sys.exit(0)
     draft = json.load(sys.stdin)
     if "actions" in brief:
-        customize(brief, draft)
+        customize(brief, draft, json.loads((folder / "catalog.json").read_bytes()))
     else:
         check(brief, draft)
     if sys.argv[1:] == ["--check"]:

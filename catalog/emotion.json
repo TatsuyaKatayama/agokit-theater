@@ -1,0 +1,10 @@
+{
+  "oneOf": [
+    {"const":"happy","title":"喜び"},
+    {"const":"angry","title":"怒り"},
+    {"const":"sad","title":"悲しみ"},
+    {"const":"surprise","title":"驚き"},
+    {"const":"confused","title":"困惑"},
+    {"const":"nervous","title":"緊張"}
+  ]
+}
