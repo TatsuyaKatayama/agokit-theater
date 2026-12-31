@@ -182,6 +182,27 @@ def excerpt(config, fact):
         return " ".join(rows[0]["body"][:440].split())[:220]
 
 
+def direction_catalog(theater):
+    schema = theater / "contracts/scenario.schema.json"
+    props = json.loads(schema.read_bytes())["properties"]["scenes"]["items"][
+        "properties"
+    ]["direction"]["properties"]
+    catalog = {}
+    for key, spec in {**props, **props["reactions"]["items"]["properties"]}.items():
+        if "$ref" not in spec:
+            continue
+        file = (schema.parent / spec["$ref"]).resolve()
+        if file.parent != (theater / "catalog").resolve() or file.name != key + ".json":
+            raise ValueError("カタログ参照先が不正")
+        options = json.loads(file.read_bytes())["oneOf"]
+        choices = {item["const"]: item["title"] for item in options}
+        if not choices or len(choices) != len(options):
+            raise ValueError("演出カタログの空欄または重複")
+        catalog[key] = choices
+    digest = hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest()
+    return catalog, digest
+
+
 def materials(config, actions, records, prior, lines, first):
     facts = {r["event"]: r for r in records}
     brief = {"actions": []}
@@ -272,6 +293,7 @@ async def run(ctx, task):
             "scenes"
         ]
     actions = engine["plan"](config, records, prior)
+    catalog_id = checkpoint.get("catalog")
     if actions:
         rel = "direction-" + str(ctx.job)
         folder = workspace / rel
@@ -283,15 +305,12 @@ async def run(ctx, task):
         (folder / "context.json").write_text(
             json.dumps(context, ensure_ascii=False), encoding="utf8"
         )
-        fields = json.loads((theater / "contracts/scenario.schema.json").read_bytes())[
-            "properties"
-        ]["scenes"]["items"]["properties"]["direction"]["properties"]
-        catalog = {
-            k: v["enum"]
-            for k, v in {**fields, **fields["reactions"]["items"]["properties"]}.items()
-            if "enum" in v
-        }
-        (folder / "catalog.json").write_text(json.dumps(catalog), encoding="utf8")
+        catalog, catalog_id = direction_catalog(theater)
+        if not previous or checkpoint.get("catalog") != catalog_id:
+            brief["catalog"] = catalog
+        (folder / "catalog.json").write_text(
+            json.dumps(catalog, ensure_ascii=False), encoding="utf8"
+        )
         (folder / "brief.json").write_text(
             json.dumps(brief, ensure_ascii=False), encoding="utf8"
         )
@@ -300,7 +319,7 @@ async def run(ctx, task):
         )
         result = await ctx.instruct(
             "director",
-            "今回のbrief.jsonを読み、stage-directionの形式でセリフと演出の差分を同じフォルダのscript.pyに標準入力で一度だけ提出。要旨・提出先・結果フラグのみ回答。",
+            "今回のbrief.jsonを読み、提示済みcatalogのIDだけで演出。stage-directionの形式で同じフォルダのscript.pyに標準入力で一度だけ提出。要旨・提出先・結果フラグのみ回答。",
             source=session if previous else "new",
             inputs=[rel + "/brief.json", rel + "/script.py"],
             outputs=[{"path": rel + "/script.json", "target_chars": 2400}],
@@ -322,7 +341,7 @@ async def run(ctx, task):
         session = result["session"]
         # Never trust files returned by the model as the source of business facts.
         draft = runpy.run_path(str(theater / "director/script.py"))["customize"](
-            brief, json.loads(path.read_bytes())
+            brief, json.loads(path.read_bytes()), catalog
         )
         previous = await asyncio.to_thread(
             publish, config, workspace, records, draft, previous
@@ -330,7 +349,13 @@ async def run(ctx, task):
     temp = pending.with_suffix(".tmp")
     temp.write_text(
         json.dumps(
-            dict(cursor=cursor, show=previous, session=session, config=fingerprint)
+            dict(
+                cursor=cursor,
+                show=previous,
+                session=session,
+                config=fingerprint,
+                catalog=catalog_id,
+            )
         ),
         encoding="utf8",
     )

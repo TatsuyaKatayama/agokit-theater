@@ -138,6 +138,39 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse((self.base / ".theater/first-show.json").exists())
         self.ctx.instruct.assert_awaited_once()
 
+    def test_catalog_values_checked_before_submission(self):
+        catalog, _ = direct.direction_catalog(Path.cwd())
+        brief = {"actions": [{"event": 1}], "catalog": catalog}
+        for direction in (
+            {"pace": "calm"},
+            {"reactions": [{"actor": "a", "emotion": "focused"}]},
+            {"reactions": [{"actor": "a", "emotion": "calm"}]},
+        ):
+            with self.assertRaisesRegex(ValueError, "未登録"):
+                customize(
+                    brief,
+                    dict(summary="演出", changes=[dict(event=1, direction=direction)]),
+                )
+        from shutil import copytree
+
+        for name in ["contracts", "catalog"]:
+            copytree(name, self.base / name)
+        before, tag = direct.direction_catalog(self.base)
+        path = self.base / "catalog/pace.json"
+        spec = json.loads(path.read_bytes())
+        spec["oneOf"].append({"const": "sampleOnly", "title": "試験用"})
+        path.write_text(json.dumps(spec))
+        after, new_tag = direct.direction_catalog(self.base)
+        self.assertNotEqual(tag, new_tag)
+        self.assertNotIn("sampleOnly", before["pace"])
+        draft = dict(
+            summary="演出", changes=[dict(event=1, direction=dict(pace="sampleOnly"))]
+        )
+        self.assertEqual(
+            customize(brief, draft, after)["scenes"][0]["direction"]["pace"],
+            "sampleOnly",
+        )
+
     def test_changes_cannot_rewrite_facts(self):
         brief = dict(
             actions=[
@@ -164,6 +197,11 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
             event = brief["actions"][0]["event"]
             self.assertEqual(kwargs["source"], "new" if event == 2 else 41)
             self.assertEqual("cast" in brief, event == 2)
+            self.assertEqual("catalog" in brief, event == 2)
+            if event == 2:
+                self.assertEqual(
+                    brief["catalog"], direct.direction_catalog(Path.cwd())[0]
+                )
             self.assertNotIn("private-test-marker", json.dumps(brief))
             script = dict(
                 summary="作業中",

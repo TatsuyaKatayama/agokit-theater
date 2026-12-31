@@ -1,0 +1,8 @@
+{
+  "oneOf": [
+    {"const":"wide","title":"全景"},
+    {"const":"close","title":"寄り"},
+    {"const":"pair","title":"二人"},
+    {"const":"follow","title":"追従"}
+  ]
+}

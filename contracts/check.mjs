@@ -1,7 +1,21 @@
 import Ajv from "ajv";
+import { readFileSync } from "node:fs";
 import schema from "./scenario.schema.json" with { type: "json" };
 
-const valid = new Ajv().compile(schema);
+const ajv = new Ajv();
+const fields = schema.properties.scenes.items.properties.direction.properties;
+for (const spec of Object.values({
+  ...fields,
+  ...fields.reactions.items.properties,
+})) {
+  if (!spec.$ref) continue;
+  const file = new URL(
+    spec.$ref,
+    new URL("./scenario.schema.json", import.meta.url),
+  );
+  ajv.addSchema(JSON.parse(readFileSync(file, "utf8")), spec.$ref);
+}
+const valid = ajv.compile(schema);
 export function validate(show) {
   if (!valid(show))
     throw new Error(

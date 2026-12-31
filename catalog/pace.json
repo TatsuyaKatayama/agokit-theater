@@ -1,0 +1,9 @@
+{
+  "oneOf": [
+    {"const":"normal","title":"通常"},
+    {"const":"rush","title":"小走り"},
+    {"const":"sneak","title":"忍び足"},
+    {"const":"trudge","title":"とぼとぼ"},
+    {"const":"slow","title":"ゆっくり"}
+  ]
+}

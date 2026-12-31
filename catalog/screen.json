@@ -1,0 +1,7 @@
+{
+  "oneOf": [
+    {"const":"lines","title":"集中線"},
+    {"const":"fade","title":"暗転"},
+    {"const":"confetti","title":"紙吹雪"}
+  ]
+}
