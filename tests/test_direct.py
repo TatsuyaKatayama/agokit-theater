@@ -6,7 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from organizations.director.workflows import direct
 from director.script import check, customize, public_catalog
@@ -24,6 +24,7 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
             project="screening",
             workspace=workspace,
             instruct=AsyncMock(),
+            review=Mock(return_value={"state": "completed"}),
         )
         cfg = json.loads(
             Path("organizations/director/theater.example.json").read_bytes()
@@ -130,6 +131,7 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(direct, "collect", return_value=([], 5)):
             self.assertIn("差分なし", await direct.run(self.ctx, "first-show"))
         self.ctx.instruct.assert_not_called()
+        self.ctx.review.assert_not_called()
 
     async def test_anomaly_stops(self):
         self.ctx.instruct.return_value = {"state": "failed"}
@@ -138,6 +140,7 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((self.base / ".theater/first-show.pending").exists())
             self.assertFalse((self.base / ".theater/first-show.json").exists())
         self.ctx.instruct.assert_awaited_once()
+        self.ctx.review.assert_not_called()
 
     async def test_manager_rechecks_independently_and_preserves_checkpoint(self):
         async def tamper(role, prompt, **kwargs):
@@ -151,7 +154,7 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
                 changes=[dict(event=2, direction=dict(focus="missing"))],
             )
             path.write_text(json.dumps(draft))
-            return dict(state="approval", work_result="completed", session=123,
+            return dict(job=4, state="approval", work_result="completed", session=123,
                         uncollected_outputs=[], outputs=[kwargs["outputs"][0]["path"]])
 
         self.ctx.instruct.side_effect = tamper
@@ -159,6 +162,7 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "focus"):
                 await direct.run(self.ctx, "first-show")
         self.ctx.instruct.assert_awaited_once()
+        self.ctx.review.assert_not_called()
         state = self.base / ".theater"
         error = json.loads((state / "first-show-3.error.json").read_bytes())
         self.assertEqual((error["event"], error["path"]), (2, "direction.focus"))
@@ -343,6 +347,52 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             customize(dict(actions=[]), dict(changes, characters={"lead": profile}), self.catalog)
 
+    async def submit_sample(self, role, prompt, **kwargs):
+        path = kwargs["outputs"][0]["path"]
+        sheet = dict(personality="a", voice="b", gesture="c", example="d")
+        draft = dict(
+            summary="試験",
+            characters={a["id"]: sheet for a in self.config["cast"]},
+            changes=[dict(event=2, speech="確認しました")],
+        )
+        (self.ctx.workspace / path).write_text(json.dumps(draft))
+        return dict(job=4, state="approval", work_result="completed", session=123,
+                    uncollected_outputs=[], outputs=[path])
+
+    def assert_unpublished(self):
+        self.assertTrue((self.base / ".theater/first-show.pending").exists())
+        self.assertFalse((self.base / ".theater/first-show.json").exists())
+        self.assertFalse(list((self.ctx.workspace / "library").glob("*.json")))
+
+    async def test_invalid_composition_never_accepted(self):
+        self.ctx.instruct.side_effect = self.submit_sample
+        records, cursor = self.data
+        bad = ([dict(records[0], time="invalid")], cursor)
+        with patch.object(direct, "collect", return_value=bad):
+            with self.assertRaisesRegex(direct.PublicationError, "Missing timestamp"):
+                await direct.run(self.ctx, "first-show")
+        self.ctx.review.assert_not_called()
+        self.assert_unpublished()
+
+    async def test_pending_vote_does_not_publish_or_retry(self):
+        self.ctx.instruct.side_effect = self.submit_sample
+        self.ctx.review.return_value = {"state": "approval"}
+        with patch.object(direct, "collect", return_value=self.data):
+            self.assertIn("決裁未完了", await direct.run(self.ctx, "first-show"))
+        self.ctx.review.assert_called_once()
+        self.assertEqual(self.ctx.review.call_args.args[:2], (4, True))
+        self.ctx.instruct.assert_awaited_once()
+        self.assert_unpublished()
+
+    async def test_review_error_stops_before_publish(self):
+        self.ctx.instruct.side_effect = self.submit_sample
+        self.ctx.review.side_effect = ValueError("決裁権なし")
+        with patch.object(direct, "collect", return_value=self.data):
+            with self.assertRaisesRegex(ValueError, "決裁権なし"):
+                await direct.run(self.ctx, "first-show")
+        self.ctx.review.assert_called_once()
+        self.assert_unpublished()
+
     async def test_pipeline(self):
         async def act(role, prompt, **kwargs):
             self.assertEqual(role, "director")
@@ -388,6 +438,7 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
                 [sys.executable, tool], input=json.dumps(script).encode(), check=True
             )
             return dict(
+                job=100 + event,
                 state="approval",
                 work_result="completed",
                 session=39 + event,
@@ -399,6 +450,8 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(direct, "collect", return_value=self.data):
             result = await direct.run(self.ctx, "first-show")
         self.assertIn("上演版", result)
+        self.ctx.review.assert_called_once()
+        self.assertEqual(self.ctx.review.call_args.args[:2], (102, True))
         show = next((self.ctx.workspace / "library").glob("*.json")).read_text(
             encoding="utf8"
         )
@@ -415,6 +468,7 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
             await direct.run(self.ctx, "first-show")
         checkpoint = json.loads((self.base / ".theater/first-show.json").read_bytes())
         self.assertEqual(checkpoint["session"], 42)
+        self.assertEqual(self.ctx.review.call_args.args[:2], (103, True))
         latest = json.loads(
             (
                 self.ctx.workspace / "library" / (checkpoint["show"] + ".json")
@@ -434,6 +488,7 @@ class DirectorTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "継続不能"):
                 await direct.run(self.ctx, "first-show")
         self.assertEqual(self.ctx.instruct.await_count, 3)
+        self.assertEqual(self.ctx.review.call_count, 2)
         self.assertEqual(
             json.loads((self.base / ".theater/first-show.json").read_bytes()),
             checkpoint,

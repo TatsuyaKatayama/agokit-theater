@@ -116,7 +116,7 @@ def collect(config, cursor):
     return records, cursor
 
 
-def publish(config, workspace, records, draft, previous):
+def publish(config, workspace, records, draft, previous, *, check_only=False):
     keys = ("org", "project", "job", "director", "by", "title", "live", "steps", "cast")
     payload = {
         "meta": {k: config[k] for k in keys},
@@ -129,6 +129,8 @@ def publish(config, workspace, records, draft, previous):
         str(Path(config["theater"]) / "director/publish.mjs"),
         str(workspace / "library"),
     ]
+    if check_only:
+        cmd.append("--check")
     out = subprocess.run(
         cmd, input=json.dumps(payload, allow_nan=False).encode(),
         capture_output=True, timeout=45,
@@ -388,6 +390,9 @@ async def run(ctx, task):
         if (
             result["state"] != "approval"
             or result.get("work_result") != "completed"
+            or type(result.get("job")) is not int
+            or result["job"] <= 0
+            or result["job"] == ctx.job
             or type(result.get("session")) is not int
             or result["session"] <= 0
             or result["uncollected_outputs"]
@@ -401,9 +406,20 @@ async def run(ctx, task):
         # Never trust files returned by the model as the source of business facts.
         try:
             draft = writer["customize"](brief, json.loads(path.read_bytes()), catalog)
-            previous = await asyncio.to_thread(
-                publish, config, workspace, records, draft, previous
+            # Check the whole production before accepting the Director's child job.
+            args = (config, workspace, records, draft, previous)
+            candidate = await asyncio.to_thread(publish, *args, check_only=True)
+            if not re.fullmatch(r"play-[a-f0-9]{24}-[1-9][0-9]*", candidate):
+                raise ValueError("上演版IDを確認してください")
+            if (workspace / "library" / (candidate + ".json")).exists():
+                raise FileExistsError("同じ上演版が存在します")
+            decision = ctx.review(
+                result["job"], True,
+                f"{rel}/script.json の提出、配役、対象イベント、前版との整合、台本検査に合格。{candidate}",
             )
+            if decision["state"] != "completed":
+                return "子ジョブの決裁未完了・停止。秘書による照合が必要です"
+            previous = await asyncio.to_thread(publish, *args)
         except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
             detail = getattr(exc, "detail", {"reason": type(exc).__name__})
             report = state_dir / f"{task}-{ctx.job}.error.json"

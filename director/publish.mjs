@@ -119,15 +119,19 @@ export function compose({ meta, records, draft }, previous) {
   });
 }
 
-export async function publish(folder, payload) {
-  await mkdir(folder, { recursive: true });
+async function prepare(folder, payload) {
   const name = payload.previous;
   if (name && !/^play-[a-f0-9]{24}-[1-9][0-9]*$/.test(name))
     throw Error("Invalid previous id");
   const previous = name
     ? JSON.parse(await readFile(join(folder, name + ".json"), "utf8"))
     : undefined;
-  const show = compose(payload, previous);
+  return compose(payload, previous);
+}
+
+export async function publish(folder, payload) {
+  await mkdir(folder, { recursive: true });
+  const show = await prepare(folder, payload);
   const tmp = join(folder, randomUUID() + ".tmp");
   const file = join(folder, show.id + ".json");
   const lock = file + ".lock";
@@ -155,7 +159,13 @@ if (
   process.stdin.setEncoding("utf8");
   for await (const chunk of process.stdin) input += chunk;
   try {
-    console.log(await publish(process.argv[2], JSON.parse(input)));
+    const folder = process.argv[2];
+    const payload = JSON.parse(input);
+    if (process.argv[3] === "--check") {
+      console.log((await prepare(folder, payload)).id);
+    } else {
+      console.log(await publish(folder, payload));
+    }
   } catch (error) {
     const reason =
       error.code ??
