@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stageAt, desks, gapTitle, reactionAt } from "../frontend/stage.ts";
-import { duration, indexAt } from "../frontend/model.ts";
-import show from "../samples/checkout-01.json" with { type: "json" };
-import { validate } from "../contracts/check.mjs";
+import {
+  stageAt,
+  desks,
+  gapTitle,
+  reactionAt,
+} from "../../frontend/3d/stage.ts";
+import { duration, indexAt } from "../../frontend/playback.ts";
+import show from "../../samples/checkout-01.json" with { type: "json" };
+import { validate } from "../../contracts/check.mjs";
 const at = (t, follow = false) =>
   stageAt(show, indexAt(show, t), t, duration(show), follow);
 const location = (p) => [p.x, p.z];

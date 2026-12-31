@@ -1,4 +1,4 @@
-import type { Show, Scene, Reaction } from "./model";
+import type { Show, Scene, Reaction } from "../../contracts/scenario";
 
 type Point = [number, number];
 export type Room = "office" | "meeting" | "retrospective" | "owner";

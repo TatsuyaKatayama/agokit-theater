@@ -1,9 +1,9 @@
 import { chromium } from "playwright-core";
-import { serve } from "../backend/server.mjs";
+import { serve } from "../../backend/server.mjs";
 import { mkdir, cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import source from "../samples/search-01.json" with { type: "json" };
+import source from "../../samples/search-01.json" with { type: "json" };
 import assert from "node:assert/strict";
 const folder = await mkdtemp(join(tmpdir(), "theater-ui-"));
 await cp("samples", folder, { recursive: true });

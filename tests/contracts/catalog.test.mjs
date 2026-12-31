@@ -2,14 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
-import schema from "../contracts/scenario.schema.json" with { type: "json" };
-import { validate } from "../contracts/check.mjs";
-import sample from "../samples/checkout-01.json" with { type: "json" };
+import schema from "../../contracts/scenario.schema.json" with { type: "json" };
+import { validate } from "../../contracts/check.mjs";
+import sample from "../../samples/checkout-01.json" with { type: "json" };
 
 test("catalog options match the player types and pass scenario validation", async () => {
   const source = ts.createSourceFile(
-    "model.ts",
-    await readFile("frontend/model.ts", "utf8"),
+    "scenario.ts",
+    await readFile("contracts/scenario.ts", "utf8"),
     ts.ScriptTarget.Latest,
   );
   const direction =
@@ -19,7 +19,7 @@ test("catalog options match the player types and pass scenario validation", asyn
     if (!spec.$ref) continue;
     const file = new URL(
       spec.$ref,
-      new URL("../contracts/scenario.schema.json", import.meta.url),
+      new URL("../../contracts/scenario.schema.json", import.meta.url),
     );
     const { oneOf } = JSON.parse(await readFile(file, "utf8"));
     const inReaction = name in direction.reactions.items.properties;

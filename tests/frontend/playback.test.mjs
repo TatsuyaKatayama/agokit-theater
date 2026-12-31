@@ -6,8 +6,8 @@ import {
   series,
   advance,
   duration,
-} from "../frontend/model.ts";
-import show from "../samples/checkout-01.json" with { type: "json" };
+} from "../../frontend/playback.ts";
+import show from "../../samples/checkout-01.json" with { type: "json" };
 
 test("only the newest revision of each production determines project status", () => {
   const old = { ...show, id: "old", live: true, revision: 9 };

@@ -13,7 +13,9 @@ import * as T from "three";
 import { avatar, buildRoom, sideRoom } from "./world";
 import { ownerSeat, reactionAt, type Pose, type Frame } from "./stage";
 import { Effects } from "./Effects";
-import { colors, type Show } from "./model";
+import type { Show } from "../../contracts/scenario";
+import { colors } from "../palette";
+import "./office.css";
 
 function Camera({
   reset,

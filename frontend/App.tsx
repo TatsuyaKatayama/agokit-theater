@@ -30,20 +30,22 @@ import {
 } from "lucide-react";
 import {
   clock,
-  colors,
   identity,
   indexLibrary,
   series,
   advance,
   duration,
   indexAt,
-  type Show,
-  type CharacterProfile,
-  type Entry,
-  type Scene,
-} from "./model";
-import { Office } from "./Office";
-import { cueKey, stageAt, gapTitle } from "./stage";
+} from "./playback";
+import { colors } from "./palette";
+import type {
+  Show,
+  CharacterProfile,
+  Entry,
+  Scene,
+} from "../contracts/scenario";
+import { Office } from "./3d/Office";
+import { cueKey, stageAt, gapTitle } from "./3d/stage";
 import "./style.css";
 
 const speeds = [1, 2, 5, 10, 30, 60];
