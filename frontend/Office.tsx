@@ -88,6 +88,7 @@ function Actor({
   labels,
   beat,
   select,
+  selectName,
 }: Props & {
   portal: React.RefObject<HTMLDivElement>;
   i: number;
@@ -258,7 +259,19 @@ function Actor({
               </div>
             )}
             {pose.task && <span className={"task slot" + i}>{pose.task}</span>}
-            <button disabled={owner} onClick={() => select(i)}>
+            <button
+              disabled={owner}
+              onClick={() => selectName(i)}
+              title={
+                owner
+                  ? undefined
+                  : name +
+                    (show.cast[i].profile
+                      ? "のキャラクター設定"
+                      : "の履歴を絞り込み")
+              }
+              aria-haspopup={show.cast[i]?.profile ? "dialog" : undefined}
+            >
               <b />
               {name}
             </button>
@@ -316,6 +329,7 @@ type Props = {
   frame: Frame;
   labels: boolean;
   select: (i: number) => void;
+  selectName: (i: number) => void;
   reset: number;
   zoom: number;
 };
@@ -369,7 +383,8 @@ export const Office = memo(function Office(p: Props) {
           p.frame.poses[i].visible && (
             <button
               key={a.id}
-              onClick={() => p.select(i)}
+              onClick={() => p.selectName(i)}
+              aria-haspopup={a.profile ? "dialog" : undefined}
               style={{ borderColor: colors[i] }}
             >
               {a.name}
