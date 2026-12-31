@@ -1,47 +1,93 @@
 """Local KAS writer. Read the script on stdin, write only the assigned file."""
 
 import json
+import math
 from pathlib import Path
 import sys
 
-
-def check_options(values, catalog):
-    for key, value in values.items():
-        if key in catalog and (not isinstance(value, str) or value not in catalog[key]):
-            raise ValueError(
-                f"{key}={value!r} は未登録。候補 {', '.join(catalog[key])}"
-            )
+# ECMAScript whitespace for the profile schema's /\S/ (differs from str.isspace).
+JS_SPACE = "\t\n\v\f\r \xa0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff" + "".join(
+    chr(i) for i in range(0x2000, 0x200b)
+)
 
 
-def check_characters(cast, sheets):
-    ids = {member["id"] for member in cast}
-    if not isinstance(sheets, dict) or set(sheets) != ids:
-        raise ValueError("characters は全配役のIDを一度ずつ指定してください")
-    for actor, sheet in sheets.items():
-        if not isinstance(sheet, dict) or set(sheet) != {
-            "personality",
-            "voice",
-            "gesture",
-            "example",
-        }:
-            raise ValueError(f"{actor} の設定書の項目が不正です")
-        for field, text in sheet.items():
-            if not isinstance(text, str) or not text.strip() or len(text) > 64:
-                raise ValueError(f"{actor}.{field} は1〜64文字です")
+def public_catalog(catalog):
+    return {k: v for k, v in catalog.items() if not k.startswith("_")}
 
 
-def customize(brief, draft, catalog=None):
-    """Return a complete script, changing presentation only on trusted actions."""
+class InvalidPresentation(ValueError):
+    def __init__(self, event, path, actual, expected):
+        self.detail = dict(event=event, path=path, actual=actual, expected=expected)
+        super().__init__(f"event={event} {path}: {actual} / {expected}")
+
+
+def validate_field(value, rule, catalog, path, event=None):
+    """Evaluate only the schema subset accepted by direct.direction_catalog."""
+    key = path.rsplit(".", 1)[-1]
+
+    def reject(actual, expected):
+        raise InvalidPresentation(event, path, actual, expected)
+
+    if "$ref" in rule:
+        choices = catalog[key]
+        if not isinstance(value, str) or value not in choices:
+            reject(str(value)[:48], "未登録。候補 " + ", ".join(choices))
+        return
+    kind = rule["type"]
+    if kind == "object":
+        if not isinstance(value, dict):
+            reject(type(value).__name__, kind)
+        fields = rule["properties"]
+        if set(value) - fields.keys() or set(rule.get("required", [])) - value.keys():
+            reject("項目不正", list(fields))
+        for name, item in value.items():
+            validate_field(item, fields[name], catalog, path + "." + name, event)
+    elif kind == "array":
+        if not isinstance(value, list):
+            reject(type(value).__name__, kind)
+        if len(value) > rule["maxItems"]:
+            reject(len(value), {"maxItems": rule["maxItems"]})
+        for i, item in enumerate(value):
+            validate_field(item, rule["items"], catalog, f"{path}[{i}]", event)
+    elif kind == "number":
+        if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
+            reject(type(value).__name__, "finite number")
+        if (value < rule.get("minimum", -math.inf)
+                or value > rule.get("maximum", math.inf)
+                or value <= rule.get("exclusiveMinimum", -math.inf)
+                or value >= rule.get("exclusiveMaximum", math.inf)):
+            reject(value, rule)
+    elif kind == "string":
+        if not isinstance(value, str):
+            reject(type(value).__name__, kind)
+        if (not rule.get("minLength", 0) <= len(value) <= rule.get("maxLength", math.inf)
+                or ("pattern" in rule and not value.strip(JS_SPACE))):
+            reject(f"{len(value)}文字", rule)
+        if path.startswith("direction.") and key in ("actor", "focus"):
+            if value not in catalog["_cast"]:
+                reject(value[:48], catalog["_cast"])
+    else:
+        reject(kind, "未対応の提出制約")
+
+
+def customize(brief, draft, catalog):
+    """Apply presentation changes to trusted actions after preflight."""
+    rules = catalog["_rules"]
     fields = {"summary", "changes"}
+    if not isinstance(draft, dict):
+        raise ValueError("Invalid draft")
     if "cast" in brief:
-        check_characters(brief["cast"], draft.get("characters"))
+        sheets = draft.get("characters")
+        ids = {a["id"] for a in brief["cast"]}
+        if not isinstance(sheets, dict) or set(sheets) != ids:
+            raise ValueError("characters は全配役のIDを一度ずつ指定してください")
+        for actor, sheet in sheets.items():
+            validate_field(sheet, rules["profile"], catalog, "characters." + actor)
         fields.add("characters")
     if set(draft) != fields or not isinstance(draft["changes"], list):
         raise ValueError("Invalid draft fields. characters は初回だけ提出してください")
-    if (
-        not isinstance(draft["summary"], str)
-        or not 1 <= len(draft["summary"].strip()) <= 300
-    ):
+    validate_field(draft["summary"], rules["summary"], catalog, "summary")
+    if not draft["summary"].strip():
         raise ValueError("Invalid summary")
     scenes = {
         s["event"]: {k: v for k, v in s.items() if k not in ("step", "context")}
@@ -49,42 +95,15 @@ def customize(brief, draft, catalog=None):
     }
     seen = set()
     for patch in draft["changes"]:
-        event = patch["event"]
+        event = patch.get("event") if isinstance(patch, dict) else None
         if type(event) is not int or event not in scenes or event in seen:
             raise ValueError("Unknown or duplicate event")
         seen.add(event)
         if set(patch) - {"event", "speech", "cut", "direction"}:
             raise ValueError("Cannot edit business actions")
-        for field, limit in (("speech", 88), ("cut", 32)):
-            if field in patch and (
-                not isinstance(patch[field], str) or not 1 <= len(patch[field]) <= limit
-            ):
-                raise ValueError("Invalid " + field)
-        if "direction" in patch:
-            d = patch["direction"]
-            choices = catalog or brief.get("catalog")
-            if not choices:
-                raise ValueError("演出カタログがありません")
-            if not isinstance(d, dict) or set(d) - {
-                "camera",
-                "focus",
-                "screen",
-                "pace",
-                "reactions",
-            }:
-                raise ValueError("Invalid direction")
-            check_options(d, choices)
-            if not isinstance(d.get("reactions", []), list):
-                raise ValueError("Invalid reactions")
-            for reaction in d.get("reactions", []):
-                if not isinstance(reaction, dict) or "actor" not in reaction:
-                    raise ValueError("Invalid reaction")
-                check_options(reaction, choices)
-            if any(
-                set(r) - {"actor", "motion", "emotion", "effect", "at", "span", "power"}
-                for r in d.get("reactions", [])
-            ):
-                raise ValueError("Invalid reaction")
+        for field in ("speech", "cut", "direction"):
+            if field in patch:
+                validate_field(patch[field], rules[field], catalog, field, event)
         scenes[event].update(patch)
     result = dict(summary=draft["summary"], scenes=list(scenes.values()))
     if "characters" in draft:
@@ -206,7 +225,7 @@ if __name__ == "__main__":
     ):
         key = sys.argv[1][2:]
         if key == "catalog":
-            data = json.loads((folder / "catalog.json").read_bytes())
+            data = public_catalog(json.loads((folder / "catalog.json").read_bytes()))
         elif key == "actions":
             data = brief[key]
         else:
@@ -219,7 +238,13 @@ if __name__ == "__main__":
         sys.exit(0)
     draft = json.load(sys.stdin)
     if "actions" in brief:
-        customize(brief, draft, json.loads((folder / "catalog.json").read_bytes()))
+        try:
+            customize(brief, draft, json.loads((folder / "catalog.json").read_bytes()))
+        except InvalidPresentation as exc:
+            if sys.argv[1:] != ["--check"]:
+                with (folder / "validation-error.json").open("x", encoding="utf8") as f:
+                    json.dump(exc.detail, f, ensure_ascii=False)
+            sys.exit(str(exc))
     else:
         check(brief, draft)
     if sys.argv[1:] == ["--check"]:
